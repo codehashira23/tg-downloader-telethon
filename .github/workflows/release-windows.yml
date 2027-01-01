@@ -1,0 +1,133 @@
+name: Build & Release Windows Setup
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version number (for manual test build, e.g. 0.5.0)'
+        required: false
+        default: '0.5.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $v = "${{ github.event.inputs.version }}".TrimStart('v', 'V')
+            $tag = "v$v"
+          } else {
+            $tag = "${{ github.ref_name }}"
+            $v = $tag.TrimStart('v', 'V')
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          Write-Host "Building Shelfline $tag (version $v)"
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'desktop/requirements-desktop.txt'
+
+      - name: Sync APP_VERSION in desktop/backend/config_store.py
+        shell: pwsh
+        run: |
+          $path = "desktop/backend/config_store.py"
+          $content = Get-Content $path -Raw
+          $updated = $content -replace 'APP_VERSION\s*=\s*"[^"]+"', 'APP_VERSION = "${{ steps.ver.outputs.version }}"'
+          Set-Content -Path $path -Value $updated -NoNewline
+
+      - name: Install desktop build dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r desktop/requirements-desktop.txt
+
+      - name: Generate Windows icon
+        shell: pwsh
+        run: python desktop/generate_icon.py
+
+      - name: Build Shelfline.exe with PyInstaller
+        shell: pwsh
+        run: |
+          Push-Location desktop
+          python -m PyInstaller --noconfirm --clean Shelfline.spec
+          Pop-Location
+
+      - name: Ensure Inno Setup is installed
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $defaultPath = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path $defaultPath)) {
+              choco install innosetup -y --no-progress
+            }
+          }
+
+      - name: Compile Inno Setup installer (Shelfline-Setup-x64.exe)
+        shell: pwsh
+        run: |
+          $cmd = Get-Command iscc.exe -ErrorAction SilentlyContinue
+          $iscc = if ($cmd) { $cmd.Source } else { "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) {
+            throw "Inno Setup compiler not found at $iscc"
+          }
+          & $iscc "/DMyAppVersion=${{ steps.ver.outputs.version }}" desktop/installer.iss
+
+      - name: Generate SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $setup = "desktop/Output/Shelfline-Setup-x64.exe"
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          "$hash  Shelfline-Setup-x64.exe" | Set-Content -Path "desktop/Output/SHA256SUMS.txt" -Encoding ascii
+          Get-Content "desktop/Output/SHA256SUMS.txt"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shelfline-Windows-${{ steps.ver.outputs.tag }}
+          path: |
+            desktop/Output/Shelfline-Setup-x64.exe
+            desktop/Output/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Shelfline ${{ steps.ver.outputs.tag }} — Windows Setup
+          draft: false
+          prerelease: false
+          files: |
+            desktop/Output/Shelfline-Setup-x64.exe
+            desktop/Output/SHA256SUMS.txt
+          body: |
+            ## Shelfline ${{ steps.ver.outputs.tag }} (Windows 10/11 · x64)
+
+            Free, open-source offline study archiver with encrypted **Windows Credential Manager (DPAPI)** secret storage and built-in **Check for Updates**.
+
+            ### Download
+            - **`Shelfline-Setup-x64.exe`** — Per-user installer (no admin prompt required)
+            - **`SHA256SUMS.txt`** — Verify download integrity with `Get-FileHash Shelfline-Setup-x64.exe -Algorithm SHA256`
+
+            ### SmartScreen Note
+            Because Shelfline is community-funded and currently unsigned, Windows Defender SmartScreen may show *"Windows protected your PC"*. Click **More info → Run anyway** (you can inspect the full open-source build log right in the Actions tab).
+
+            ### Updating Later
+            Open **Settings → About & Source → Check for Updates** inside the app to download, verify SHA-256, and install new releases automatically while keeping all your credentials and downloaded folders intact.

@@ -37,6 +37,21 @@ venv/
 ENV/
 env/
 
+# Desktop build artifacts (PyInstaller & Inno Setup)
+desktop/build/
+desktop/dist/
+desktop/Output/
+*.exe
+SHA256SUMS.txt
+
+# Node / Web projects (landing & video)
+**/node_modules/
+landing/dist/
+landing/.vite/
+landing/_qa/
+video/out/
+video/.remotion/
+
 # Testing / coverage
 .pytest_cache/
 .coverage
@@ -67,5 +82,7 @@ Desktop.ini
 *.log
 *.tmp
 *.parts/
+shelfline-activity.log
 
-# Optional: keep example env in repo (.env.example is NOT ignored)
+# Keep template env file tracked
+!.env.example

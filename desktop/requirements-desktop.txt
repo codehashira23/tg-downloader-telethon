@@ -1,0 +1,9 @@
+telethon
+tqdm
+python-dotenv
+rich
+cryptg
+keyring>=25.0
+pywebview>=5.3
+pyinstaller>=6.10
+pillow>=10.0

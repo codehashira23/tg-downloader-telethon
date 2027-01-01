@@ -1,240 +1,134 @@
-# Telegram Bulk Media Downloader (Telethon)
+# Shelfline (`tg-downloader-telethon`)
 
-A reliable Telegram channel media archiver built for students and learners who study from Telegram channels but struggle to save, organize, and watch course content offline.
+**Free, open-source offline study archiver for Windows 10/11** — built for students and self-learners who want to save, chronologically number, and resume lectures, PDFs, slides, and notes they have the right to keep.
 
-In India and elsewhere, many students rely on Telegram for courses, notes, and video lectures. Scrolling through long channel histories, dealing with slow playback, and losing access when channels change is frustrating. This tool downloads **images, audio, video, and documents** (PDF, Word, Excel, PowerPoint, ZIP, text files, and more) from channels in order, with **resume support**, so you can study offline with VLC or any reader.
+> If Shelfline saves you hours of scrolling before exams, please give this repo a **Star** — it costs ₹0 and helps other students find it!
 
-**Best case throughput:** about **10–15 MB/s** (depends on your ISP, Telegram CDN, Windows Defender, SSD, and tuning). Typical speeds are lower; see [Speed tuning](#speed-tuning) below.
+![Shelfline live terminal demo](ASSETS/ScreenRecording2026-05-28204134-ezgif.com-video-to-gif-converter.gif)
 
-## Demo
+---
 
-Live terminal progress while downloading a channel (multipart + multi-file concurrency):
+## Downloads
 
-![Telegram bulk downloader — live terminal progress](ASSETS/ScreenRecording2026-05-28204134-ezgif.com-video-to-gif-converter.gif)
+| Platform | Status | Download |
+|---|---|---|
+| **Windows 10 / 11 (x64)** | Setup installer (`.exe`) | [GitHub Releases](https://github.com/codehashira23/tg-downloader-telethon/releases/latest) |
+| **macOS** (Apple Silicon & Intel) | Soon | — |
+| **Linux** (AppImage / `.deb`) | Soon | — |
+| **Android & iOS** | Soon | — |
+
+> **SmartScreen note:** Unsigned open-source builds may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway**, and verify integrity using the `SHA256SUMS.txt` attached to each release (`Get-FileHash Shelfline-Setup-x64.exe -Algorithm SHA256`).
 
 ---
 
 ## Features
 
-- Download from public channels, `t.me` links, and invite links
-- Media types: images, audio, video, **PDF**, Office files, **ZIP/RAR/7z/tar.gz** and other archives, text/CSV, and more
-- Chronological numbering: `0000000001 - caption.mp4`
-- Caption-based filenames (ASCII-safe, Windows path limits respected)
-- Resume: skips already completed files via `manifest.json`
-- Multipart segmented downloads for large files
-- Retries, FloodWait handling, integrity checks
-- Live progress (Rich multi-line dashboard when installed)
-
-**Not downloaded:** stickers, webpage previews (link-only posts).
+- **Chronological auto-numbering:** `0000000001 - intro_and_syllabus.mp4`
+- **Windows & VLC-safe filenames:** ASCII-safe, illegal-character sanitized, length-capped paths
+- **Multipart speed engine:** Parallel 8 MB segments + `cryptg` acceleration (**up to 10–15 MB/s** best case on SSD; typical speeds vary with ISP/CDN/AV)
+- **Crash-safe resume:** Flushes completed items to `manifest.json` so re-running skips finished lectures automatically
+- **FloodWait & retry recovery:** Waits out rate limits cleanly and retries failed chunks
+- **Study formats:** Video (`MP4`, `MKV`), `PDF`, Office docs (`DOCX`, `PPTX`, `XLSX`), archives (`ZIP`, `RAR`, `7z`, `TAR.GZ`), audio, images, `CSV`, `TXT` *(skips stickers and link-only previews)*
+- **Encrypted desktop credentials:** Uses **Windows Credential Manager (DPAPI)** via `keyring` + encrypted Telethon `StringSession` — no plaintext `.env` or exposed `.session` file for installed app users
+- **In-app updater:** Check for updates, verify SHA-256, and install new Windows releases right from **Settings → About & Source → Check for Updates**
 
 ---
 
-## Requirements
+## Repository Layout
 
-- **Windows 10/11** (primary target), or Linux/macOS
-- **Python 3.11+** (3.12 recommended)
-- Telegram account + API credentials from [my.telegram.org/apps](https://my.telegram.org/apps)
-- SSD recommended for large video channels
-
----
-
-## Quick start
-
-### 1. Clone or download this project
-
-```powershell
-cd E:\tg-downloader-telethon
+```text
+tg-downloader-telethon/
+├── tg_downloader.py                  # Core Telethon CLI & reusable download engine
+├── requirements.txt                  # Python CLI dependencies
+├── .env.example                      # Documented environment template
+├── desktop/                          # Windows 10/11 desktop app (PyWebView + Edge WebView2)
+│   ├── app.py                        # Desktop entry point
+│   ├── backend/
+│   │   ├── secure_store.py           # Windows Credential Manager (DPAPI) + StringSession
+│   │   ├── updater.py                # GitHub Releases updater + SHA-256 verifier
+│   │   ├── config_store.py           # Config store, presets & path resolution
+│   │   ├── engine.py                 # Async download runner & login flow
+│   │   ├── library.py                # Offline shelf scanner & manifest reader
+│   │   └── api.py                    # JS <-> Python bridge
+│   ├── ui/                           # Obsidian studio UI (HTML/CSS/JS)
+│   ├── Shelfline.spec                # PyInstaller spec
+│   ├── installer.iss                 # Inno Setup 6 per-user Windows installer
+│   └── build.ps1                     # Local Windows build helper
+├── landing/                          # Shelfline landing page (React + Vite + Three.js + GSAP + Lottie)
+├── video/                            # Remotion product film generator (1080p, 22s)
+└── .github/workflows/
+    └── release-windows.yml           # Auto-builds Shelfline-Setup-x64.exe & publishes Release on v* tags
 ```
 
-### 2. Create a virtual environment (recommended)
+---
+
+## Quick Start (Python CLI)
+
+**Requirements:** Windows 10/11 (or Linux/macOS), Python 3.11+ (3.12 recommended), and your own API credentials from [my.telegram.org/apps](https://my.telegram.org/apps).
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-```
-
-### 3. Configure environment
-
-```powershell
 copy .env.example .env
+# Fill in TG_API_ID and TG_API_HASH in .env
 ```
 
-Edit `.env` and set at minimum:
-
-| Variable | Description |
-|----------|-------------|
-| `TG_API_ID` | Numeric app id from my.telegram.org |
-| `TG_API_HASH` | Api hash from my.telegram.org |
-
-### 4. First run (login once)
+### Usage
 
 ```powershell
+# Public channel by username or link
 python tg_downloader.py https://t.me/your_channel_username
-```
 
-On first run you will be asked for:
-
-1. Phone number (with country code, e.g. `+91...`)
-2. OTP code from Telegram
-3. Two-step password (only if enabled on your account)
-
-A session file (e.g. `tg_downloader.session`) is saved so you do not need to log in every time.
-
-### 5. Downloads location
-
-Files are saved under:
-
-```text
-downloads/<Channel Name>/
-  0000000001 - lesson title.mp4
-  0000000002 - another lesson.mp4
-  manifest.json
-```
-
-Re-running the same channel **continues** where you left off; completed files are skipped.
-
----
-
-## Usage examples
-
-**Public channel by username or link:**
-
-```powershell
-python tg_downloader.py https://t.me/SANKET_LAMBDA4
-```
-
-**Multiple channels (one after another):**
-
-```powershell
+# Multiple channels sequentially
 python tg_downloader.py https://t.me/channel_one https://t.me/channel_two
-```
 
-**Private invite link:**
-
-```powershell
+# Private invite link
 python tg_downloader.py https://t.me/+YourInviteHash
+
+# Download a specific message ID range
+python tg_downloader.py @examplechannel --from-id 1000 --to-id 2000
 ```
+
+Files are saved under `downloads/<Channel Name>/` alongside `manifest.json`.
 
 ---
 
-## Environment variables
+## Security Model
 
-See [`.env.example`](.env.example) for a full template with comments.
-
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `TG_API_ID` | — | **Required** Telegram API id |
-| `TG_API_HASH` | — | **Required** Telegram API hash |
-| `TG_SESSION_NAME` | `tg_downloader` | Session file base name |
-| `TG_CONCURRENCY` | `1` | Parallel file downloads |
-| `TG_MAX_GLOBAL_DOWNLOADS` | (same as concurrency) | Overrides concurrency if set |
-| `TG_MAX_RETRIES` | `5` | Retries per file |
-| `TG_DOWNLOAD_DELAY` | `0` | Seconds before each file |
-| `TG_OUTPUT_DIR` | `downloads` | Output root folder |
-| `TG_REQUEST_SIZE_BYTES` | `2097152` | Chunk size for streaming |
-| `TG_MANIFEST_FLUSH_FILES` | `20` | Save manifest every N files |
-| `TG_MANIFEST_FLUSH_SECONDS` | `30` | Save manifest every N seconds |
-| `TG_PROGRESS_UPDATE_SEC` | `1.5` | UI refresh interval |
-| `TG_ENABLE_MULTIPART` | `true` | Parallel parts per large file |
-| `TG_PART_SIZE_MB` | `8` | Size of each part (MB) |
-| `TG_MAX_PARALLEL_PARTS` | `4` | Concurrent parts per file |
-| `TG_MERGE_BUFFER_MB` | `16` | Buffer when merging parts |
+- **Zero servers, zero telemetry:** Credentials go strictly from your computer to Telegram's servers.
+- **Per-user OS encryption:** The installed Windows app stores `TG_API_ID`, `TG_API_HASH`, and your Telethon `StringSession` inside **Windows Credential Manager (DPAPI)** — never in plaintext `.env` inside `Program Files`.
+- **One-click wipe:** Use **Settings → Account & API → Wipe secrets** to erase all saved credentials and sessions immediately.
+- **Safe defaults:** `.env`, `*.session`, `*.session-journal`, `downloads/`, and build outputs are git-ignored.
 
 ---
 
-## Speed tuning
+## Building & Publishing Releases
 
-Telegram rate-limits aggressive downloaders. More parallel workers is not always faster.
-
-**Stable (recommended start):**
-
-```env
-TG_MAX_GLOBAL_DOWNLOADS=2
-TG_DOWNLOAD_DELAY=0
-TG_ENABLE_MULTIPART=true
-TG_PART_SIZE_MB=8
-TG_MAX_PARALLEL_PARTS=4
-TG_REQUEST_SIZE_BYTES=2097152
-```
-
-**Aggressive (higher risk of FloodWait; best on SSD + Defender exclusions):**
-
-```env
-TG_MAX_GLOBAL_DOWNLOADS=2
-TG_PART_SIZE_MB=16
-TG_MAX_PARALLEL_PARTS=6
-TG_REQUEST_SIZE_BYTES=4194304
-```
-
-**Also install `cryptg`** (included in `requirements.txt`) for faster encryption:
+Tagging a version automatically runs GitHub Actions (`.github/workflows/release-windows.yml`) on `windows-latest`, builds `Shelfline.exe` with PyInstaller, packages `Shelfline-Setup-x64.exe` with Inno Setup, generates `SHA256SUMS.txt`, and publishes a GitHub Release:
 
 ```powershell
-pip install cryptg
+git tag -a v0.5.0 -m "Shelfline v0.5.0 — Windows 10/11 Setup"
+git push origin v0.5.0
 ```
 
-### Windows tips for 10–15 MB/s
+For local desktop development:
 
-1. Save to an **SSD**, not HDD/USB.
-2. Add **Windows Defender exclusions** for:
-   - This project folder
-   - `downloads\`
-   - Your Python / `.venv` folder
-3. Use **Ethernet** or strong 5 GHz Wi‑Fi; avoid VPN if possible.
-4. Keep **one downloader session** running at a time.
-
-Realistic ranges:
-
-| Setup | Typical speed |
-|-------|----------------|
-| Basic / HDD / high concurrency | 0.5–2 MB/s |
-| Tuned sequential + cryptg | 2–4 MB/s |
-| Multipart + SSD + exclusions | 4–10 MB/s |
-| Best case (CDN + network) | **10–15 MB/s** |
-
----
-
-## Troubleshooting
-
-### VLC cannot open file / “unable to open MRL”
-
-Usually caused by **very long paths** or special characters. This project now uses ASCII-safe, length-limited names. Re-run the downloader once to normalize existing files and update `manifest.json`.
-
-### Script downloads everything again
-
-Ensure `manifest.json` exists in the channel folder and files were marked `done`. Do not delete `manifest.json` if you want resume. Stop the run with `Ctrl+C` only after a manifest flush (or wait for a few files to finish).
-
-### FloodWait pauses
-
-Normal for large channels. The tool waits and resumes automatically. Lower `TG_MAX_GLOBAL_DOWNLOADS` and `TG_MAX_PARALLEL_PARTS`.
-
-### `Missing required env var(s): TG_API_ID`
-
-Create `.env` from `.env.example` and set your API credentials.
-
----
-
-## Legal and ethical use
-
-This tool is for **personal archival and study** (backup of content you already have access to). You are responsible for complying with Telegram’s Terms of Service, channel rules, and local copyright laws. Do not use it to redistribute paid course material without permission.
-
----
-
-## Project layout
-
-```text
-tg-downloader-telethon/
-  tg_downloader.py      # Main script
-  requirements.txt
-  .env.example
-  ASSETS/               # README demo GIF
-  system.md             # Product / architecture spec
-  changes.md            # Performance notes
-  downloads/            # Default output (created at runtime)
+```powershell
+pip install -r desktop/requirements-desktop.txt
+python desktop/app.py
 ```
 
 ---
 
-## License
+## Support the Project
 
-Use responsibly. No warranty; provided as-is for educational purposes.
+Shelfline is free and open source — no subscriptions or paywalls. If it helped you study offline:
+- **Star this repository** on GitHub so more students discover it.
+- **Optional UPI tip (zero fee):** `6260620260@axl` (Divyansh Jaiswal)
+
+---
+
+## Responsible Use
+
+Shelfline is an independent tool intended for personal offline backups of study content you already have the right to access and keep. It is not affiliated with or endorsed by any messaging platform. Always comply with channel rules, platform terms, and local copyright laws.

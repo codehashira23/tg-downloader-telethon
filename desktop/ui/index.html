@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shelfline — Offline Study Archiver</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Sidebar Rail -->
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="brand">
+        <svg class="brand-logo" width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0E1015" />
+          <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="7.25" stroke="white" stroke-opacity="0.14" />
+          <rect x="7" y="9" width="12" height="2.6" rx="1.3" fill="#5E6AD2" />
+          <rect x="21" y="9" width="4" height="2.6" rx="1.3" fill="#2DD4BF" />
+          <rect x="7" y="14.7" width="18" height="2.6" rx="1.3" fill="#F4F5F7" fill-opacity="0.92" />
+          <rect x="7" y="20.4" width="14.5" height="2.6" rx="1.3" fill="#F4F5F7" fill-opacity="0.42" />
+        </svg>
+        <div class="brand-text">
+          <span class="brand-name">Shelfline</span>
+          <span class="brand-tag mono" id="app-version-tag">v0.5.0 · Win</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" role="tablist" aria-orientation="vertical">
+        <button class="nav-item active" data-tab="download" role="tab" aria-selected="true" id="tab-btn-download">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Download</span>
+          <span class="nav-pill mono" id="nav-active-badge" hidden>0</span>
+        </button>
+
+        <button class="nav-item" data-tab="library" role="tab" aria-selected="false" id="tab-btn-library">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <span>Library</span>
+          <span class="nav-pill muted mono" id="nav-lib-badge">0</span>
+        </button>
+
+        <button class="nav-item" data-tab="activity" role="tab" aria-selected="false" id="tab-btn-activity">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span>Activity</span>
+        </button>
+
+        <button class="nav-item" data-tab="settings" role="tab" aria-selected="false" id="tab-btn-settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-card" id="sidebar-session-card" role="button" tabindex="0" title="Click to manage account & API credentials">
+          <div class="status-row">
+            <span class="dot" id="sidebar-session-dot"></span>
+            <span class="status-label" id="sidebar-session-text">Checking session…</span>
+          </div>
+          <div class="status-meta mono">
+            <span id="sidebar-preset-chip">Balanced</span>
+            <span class="sep">·</span>
+            <span id="sidebar-cryptg-chip">cryptg —</span>
+          </div>
+        </div>
+
+        <button class="sidebar-link" id="sidebar-github-btn" type="button" title="Open GitHub repository">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.11.79-.25.79-.55v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a11 11 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.13v3.16c0 .31.21.67.8.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          <span>GitHub &amp; Source</span>
+          <svg class="ext-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Workspace -->
+    <main class="main-area">
+      <!-- Top Context Header -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 id="page-title">Download</h1>
+          <p id="page-subtitle">Archive courses, lectures, PDFs, and notes in exact chronological order.</p>
+        </div>
+        <div class="topbar-right">
+          <span class="state-badge mono" id="global-status-badge">
+            <span class="dot idle" id="global-status-dot"></span>
+            <span id="global-status-label">Idle</span>
+          </span>
+          <button class="btn btn-ghost" id="btn-open-downloads" type="button" title="Open downloads folder in Explorer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <span>Open folder</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- FloodWait Banner -->
+      <div class="banner warning" id="flood-banner" hidden>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span>Rate-limit pause (FloodWait): resuming automatically in <strong class="mono" id="flood-secs">0s</strong>. Tip: lower concurrency in <strong>Settings → Speed</strong>.</span>
+      </div>
+
+      <!-- TAB 1: DOWNLOAD -->
+      <section class="view active" id="view-download" role="tabpanel" aria-labelledby="tab-btn-download">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Queue channels</h2>
+              <p class="hint">Paste one or more public links, <code>@usernames</code>, or private invite links (one per line). Completed files are skipped automatically via <code>manifest.json</code>.</p>
+            </div>
+            <span class="chip mono" id="dl-preset-summary">Multipart · 2×4</span>
+          </div>
+
+          <textarea
+            id="channels-input"
+            class="input textarea mono"
+            rows="3"
+            placeholder="https://t.me/your_course_channel&#10;@another_study_channel&#10;https://t.me/+InviteHashHere"
+            spellcheck="false"
+          ></textarea>
+
+          <div class="controls-row">
+            <div class="range-group">
+              <label class="inline-field">
+                <span>From ID</span>
+                <input id="from-id-input" class="input mono sm" type="number" min="1" placeholder="All" />
+              </label>
+              <label class="inline-field">
+                <span>To ID</span>
+                <input id="to-id-input" class="input mono sm" type="number" min="1" placeholder="Latest" />
+              </label>
+            </div>
+
+            <div class="action-buttons">
+              <button class="btn btn-ghost" id="btn-pause" type="button" disabled>Pause</button>
+              <button class="btn btn-danger" id="btn-stop" type="button" disabled>Stop</button>
+              <button class="btn btn-primary" id="btn-start" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                <span>Start Archive</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="micro-strip mono">
+            <span>✓ Video · Audio · PDF · Office · ZIP/RAR/7z · Images</span>
+            <span class="sep">·</span>
+            <span>⊘ Stickers &amp; link previews skipped</span>
+            <span class="sep">·</span>
+            <span id="dl-output-preview">Output: downloads</span>
+          </div>
+        </div>
+
+        <!-- Live KPI Row -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Throughput (live socket)</span>
+            <span class="kpi-value mono" id="kpi-speed">0.00 <small>MB/s</small></span>
+            <span class="kpi-sub mono" id="kpi-speed-bits">0.0 Mbps</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Completed</span>
+            <span class="kpi-value mono teal" id="kpi-completed">0</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Skipped (resume)</span>
+            <span class="kpi-value mono" id="kpi-skipped">0</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Downloaded</span>
+            <span class="kpi-value mono" id="kpi-bytes">0 B</span>
+          </div>
+        </div>
+
+        <!-- Overall Progress Card -->
+        <div class="panel">
+          <div class="panel-header compact">
+            <div>
+              <h3 id="progress-title">No active job</h3>
+              <p class="hint mono" id="progress-detail">Paste a channel above and press Start Archive.</p>
+            </div>
+            <span class="mono pct-big" id="progress-pct">0.0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="overall-progress-bar" style="width: 0%"></div>
+          </div>
+
+          <!-- Active worker lanes -->
+          <div class="queue-list" id="active-queue-list">
+            <div class="empty-inline">Active multipart and stream transfers will appear here in real time.</div>
+          </div>
+        </div>
+
+        <!-- Recent Finished Items -->
+        <div class="panel">
+          <div class="panel-header compact">
+            <h3>Recently finished</h3>
+            <span class="hint mono" id="recent-count">0 items</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>File</th>
+                  <th>Size</th>
+                  <th>Status</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody id="recent-items-body">
+                <tr><td colspan="4" class="empty-cell">No files completed in this session yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: LIBRARY -->
+      <section class="view" id="view-library" role="tabpanel" aria-labelledby="tab-btn-library" hidden>
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Archived channels</span>
+            <span class="kpi-value mono" id="lib-kpi-channels">0</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Total offline files</span>
+            <span class="kpi-value mono" id="lib-kpi-files">0</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Disk used</span>
+            <span class="kpi-value mono teal" id="lib-kpi-size">0 B</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Library path</span>
+            <span class="kpi-value mono small-path" id="lib-kpi-path" title="">downloads</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header compact">
+            <input id="lib-search-input" class="input search-input" type="search" placeholder="Filter archived folders…" />
+            <div class="action-buttons">
+              <button class="btn btn-ghost" id="btn-lib-refresh" type="button">Refresh</button>
+              <button class="btn btn-primary" id="btn-lib-open-root" type="button">Open Library</button>
+            </div>
+          </div>
+
+          <div class="library-grid" id="library-grid">
+            <div class="empty-cell">Scanning output folder…</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: ACTIVITY -->
+      <section class="view" id="view-activity" role="tabpanel" aria-labelledby="tab-btn-activity" hidden>
+        <div class="panel">
+          <div class="panel-header compact">
+            <div>
+              <h3>Speed telemetry</h3>
+              <p class="hint">Combined transfer rate across all parallel workers (last 60 seconds).</p>
+            </div>
+            <span class="mono chip teal-chip" id="spark-current">0.00 MB/s</span>
+          </div>
+          <div class="sparkline-wrap">
+            <canvas id="speed-sparkline" width="900" height="150" aria-label="Download throughput history chart"></canvas>
+          </div>
+          <div class="micro-strip mono">
+            <span>Completed: <strong id="act-completed">0</strong></span>
+            <span class="sep">·</span>
+            <span>Skipped: <strong id="act-skipped">0</strong></span>
+            <span class="sep">·</span>
+            <span>Retries: <strong id="act-retries">0</strong></span>
+            <span class="sep">·</span>
+            <span>Failed: <strong id="act-failed">0</strong></span>
+            <span class="sep">·</span>
+            <span>Elapsed: <strong id="act-elapsed">0s</strong></span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header compact">
+            <div class="filter-pills" role="group" aria-label="Log level filter">
+              <button class="pill active" data-log-filter="all" type="button">All</button>
+              <button class="pill" data-log-filter="info" type="button">Info</button>
+              <button class="pill" data-log-filter="retry" type="button">Retry</button>
+              <button class="pill" data-log-filter="flood" type="button">FloodWait</button>
+              <button class="pill" data-log-filter="error" type="button">Error</button>
+            </div>
+            <div class="action-buttons">
+              <button class="btn btn-ghost" id="btn-copy-logs" type="button">Copy logs</button>
+              <button class="btn btn-ghost" id="btn-export-logs" type="button">Export .log</button>
+              <button class="btn btn-ghost" id="btn-clear-logs" type="button">Clear</button>
+            </div>
+          </div>
+          <div class="log-console mono" id="log-console" role="log" aria-live="polite">
+            <div class="log-line info"><span class="ts">--:--:--</span><span class="lvl">INFO</span><span>Waiting for activity…</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SETTINGS (4 Organized Sub-tabs with inline guidance) -->
+      <section class="view" id="view-settings" role="tabpanel" aria-labelledby="tab-btn-settings" hidden>
+        <div class="subtab-bar" role="tablist" aria-label="Settings sections">
+          <button class="subtab active" data-subtab="account" role="tab" aria-selected="true">Account &amp; API</button>
+          <button class="subtab" data-subtab="storage" role="tab" aria-selected="false">Downloads &amp; Storage</button>
+          <button class="subtab" data-subtab="speed" role="tab" aria-selected="false">Speed &amp; Performance</button>
+          <button class="subtab" data-subtab="about" role="tab" aria-selected="false">About &amp; Source</button>
+        </div>
+
+        <!-- Settings Sub-tab 1: Account & API -->
+        <div class="subview active" id="subview-account">
+          <div class="guide-callout">
+            <div class="guide-head">
+              <span class="badge-accent mono">SETUP GUIDE</span>
+              <strong>How to get your API credentials (takes 2 minutes)</strong>
+            </div>
+            <ol class="guide-steps">
+              <li>Open <button class="link-btn" data-open-url="https://my.telegram.org/apps" type="button">my.telegram.org/apps</button> and sign in with your phone number.</li>
+              <li>Create a new application (any title/short name, platform: <code>Desktop</code>).</li>
+              <li>Copy your numeric <code>api_id</code> and secret <code>api_hash</code> into the fields below and click <strong>Save Settings</strong>.</li>
+              <li>Use the <strong>Sign In</strong> panel below once — your session stays saved locally so you never have to log in again.</li>
+            </ol>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header compact">
+              <div>
+                <h3>API credentials</h3>
+                <p class="hint">Protected via <strong id="cfg-storage-label">Windows Credential Manager (DPAPI)</strong>. Non-secret config lives in <code id="cfg-env-path-label">.env</code>.</p>
+              </div>
+              <span class="chip teal-chip mono" id="cfg-env-badge">DPAPI encrypted</span>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">API ID <code class="key-hint">TG_API_ID</code></span>
+                <input id="cfg-api-id" class="input mono" type="text" inputmode="numeric" placeholder="12345678" autocomplete="off" />
+                <span class="field-help">Numeric ID issued by my.telegram.org/apps.</span>
+              </label>
+
+              <label class="field">
+                <span class="field-label">API Hash <code class="key-hint">TG_API_HASH</code></span>
+                <div class="input-with-btn">
+                  <input id="cfg-api-hash" class="input mono" type="password" placeholder="32-character hex hash" autocomplete="off" />
+                  <button class="btn btn-ghost" id="btn-toggle-hash" type="button">Show</button>
+                </div>
+                <span class="field-help">Keep private — do not share screenshots of this value.</span>
+              </label>
+
+              <label class="field">
+                <span class="field-label">Session file name <code class="key-hint">TG_SESSION_NAME</code></span>
+                <input id="cfg-session-name" class="input mono" type="text" placeholder="tg_downloader" />
+                <span class="field-help">Base filename for your local <code>.session</code> auth token.</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header compact">
+              <div>
+                <h3>Account session</h3>
+                <p class="hint" id="auth-status-detail">Verify or sign in so the downloader can access channels you belong to.</p>
+              </div>
+              <span class="state-badge mono" id="auth-badge">
+                <span class="dot idle" id="auth-badge-dot"></span>
+                <span id="auth-badge-label">Unknown</span>
+              </span>
+            </div>
+
+            <div class="auth-steps" id="auth-flow-box">
+              <div class="auth-row">
+                <input id="auth-phone" class="input mono" type="tel" placeholder="+919876543210" />
+                <button class="btn btn-primary" id="btn-auth-send-code" type="button">Send OTP</button>
+                <button class="btn btn-ghost" id="btn-auth-check" type="button">Verify session</button>
+                <button class="btn btn-danger" id="btn-auth-logout" type="button">Sign out</button>
+                <button class="btn btn-ghost" id="btn-auth-wipe" type="button" title="Delete API credentials and saved session from this PC">Wipe secrets</button>
+              </div>
+
+              <div class="auth-row" id="auth-otp-row" hidden>
+                <input id="auth-otp" class="input mono" type="text" inputmode="numeric" placeholder="Enter OTP code" />
+                <button class="btn btn-primary" id="btn-auth-verify-otp" type="button">Confirm OTP</button>
+              </div>
+
+              <div class="auth-row" id="auth-pwd-row" hidden>
+                <input id="auth-pwd" class="input mono" type="password" placeholder="Two-step verification password" />
+                <button class="btn btn-primary" id="btn-auth-verify-pwd" type="button">Unlock 2FA</button>
+              </div>
+            </div>
+            <p class="hint" id="auth-feedback" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <!-- Settings Sub-tab 2: Downloads & Storage -->
+        <div class="subview" id="subview-storage" hidden>
+          <div class="panel">
+            <div class="panel-header compact">
+              <div>
+                <h3>Output directory &amp; safety</h3>
+                <p class="hint">Prefer an internal <strong>SSD</strong> folder for fast parallel part merging and reliable VLC playback.</p>
+              </div>
+            </div>
+
+            <div class="field full">
+              <span class="field-label">Downloads folder <code class="key-hint">TG_OUTPUT_DIR</code></span>
+              <div class="input-with-btn">
+                <input id="cfg-output-dir" class="input mono" type="text" placeholder="downloads" />
+                <button class="btn btn-ghost" id="btn-browse-dir" type="button">Browse…</button>
+              </div>
+              <span class="field-help">Each channel gets its own folder with <code>0000000001 - caption.ext</code> and <code>manifest.json</code>.</span>
+            </div>
+
+            <div class="form-grid mt-16">
+              <label class="field">
+                <span class="field-label">Max retries per file <code class="key-hint">TG_MAX_RETRIES</code></span>
+                <input id="cfg-max-retries" class="input mono" type="number" min="0" max="20" />
+                <span class="field-help">Recommended: <code>5</code>. Exponential backoff up to 60s.</span>
+              </label>
+
+              <label class="field">
+                <span class="field-label">Delay before file (sec) <code class="key-hint">TG_DOWNLOAD_DELAY</code></span>
+                <input id="cfg-delay" class="input mono" type="number" min="0" max="30" step="0.1" />
+                <span class="field-help"><code>0</code> = fastest. Increase to <code>0.5–1.5</code> if hit by frequent FloodWait.</span>
+              </label>
+
+              <label class="field">
+                <span class="field-label">Manifest flush (files) <code class="key-hint">TG_MANIFEST_FLUSH_FILES</code></span>
+                <input id="cfg-flush-files" class="input mono" type="number" min="1" max="500" />
+                <span class="field-help">Write resume state every N completed files (default <code>20</code>).</span>
+              </label>
+
+              <label class="field">
+                <span class="field-label">Manifest flush (sec) <code class="key-hint">TG_MANIFEST_FLUSH_SECONDS</code></span>
+                <input id="cfg-flush-secs" class="input mono" type="number" min="5" max="600" />
+                <span class="field-help">Guarantees resume progress is saved periodically (default <code>30</code>).</span>
+              </label>
+
+              <label class="field">
+                <span class="field-label">Progress refresh (sec) <code class="key-hint">TG_PROGRESS_UPDATE_SEC</code></span>
+                <input id="cfg-progress-sec" class="input mono" type="number" min="0.5" max="10" step="0.1" />
+                <span class="field-help">Lower values feel smoother; higher values reduce CPU overhead.</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="guide-callout">
+              <div class="guide-head">
+                <span class="badge-teal mono">WINDOWS TIP</span>
+                <strong>Windows Defender exclusions (optional speed boost)</strong>
+              </div>
+              <p class="hint">Real-time scanning of large video chunks can cut speed in half. Run in an Administrator PowerShell window to exclude your Shelfline folders:</p>
+              <div class="code-box">
+                <code class="mono" id="defender-cmd-text">Add-MpPreference -ExclusionPath "…"</code>
+                <button class="btn btn-ghost sm-btn" id="btn-copy-defender" type="button">Copy</button>
+              </div>
+            </div>
+
+            <div class="guide-callout">
+              <div class="guide-head">
+                <span class="badge-accent mono">MEDIA FILTER</span>
+                <strong>What gets archived vs skipped</strong>
+              </div>
+              <ul class="bullet-list">
+                <li><strong>Saved:</strong> Video, audio, images, PDF, Word/Excel/PowerPoint, TXT/CSV/MD/EPUB, ZIP/RAR/7z/tar.gz archives.</li>
+                <li><strong>Skipped:</strong> Stickers, animated GIF-only loops, and link-only webpage previews.</li>
+                <li><strong>Path safety:</strong> ASCII-safe captions clamped inside Windows' 240-char path limit so VLC always opens files.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Settings Sub-tab 3: Speed & Performance -->
+        <div class="subview" id="subview-speed" hidden>
+          <div class="panel">
+            <div class="panel-header compact">
+              <div>
+                <h3>Performance profile</h3>
+                <p class="hint">More workers is not always faster — aggressive settings increase FloodWait pauses.</p>
+              </div>
+              <span class="chip mono" id="speed-cryptg-badge">cryptg: checking…</span>
+            </div>
+
+            <div class="preset-grid" id="preset-grid">
+              <button class="preset-card" data-preset="safe" type="button">
+                <div class="preset-top">
+                  <strong>Safe</strong>
+                  <span class="mono">1 file · stream</span>
+                </div>
+                <p>Lowest FloodWait risk. Ideal for overnight queues or unstable Wi-Fi.</p>
+              </button>
+
+              <button class="preset-card" data-preset="balanced" type="button">
+                <div class="preset-top">
+                  <strong>Balanced</strong>
+                  <span class="mono badge-mini">Recommended</span>
+                </div>
+                <p>2 files × 4 multipart streams (8 MB parts, 2 MB chunks). Best daily balance.</p>
+              </button>
+
+              <button class="preset-card" data-preset="aggressive" type="button">
+                <div class="preset-top">
+                  <strong>Aggressive</strong>
+                  <span class="mono">2 × 6 parts</span>
+                </div>
+                <p>16 MB parts, 4 MB chunks. Best on SSD + Ethernet + Defender exclusions.</p>
+              </button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header compact">
+              <h3>Fine-tune engine parameters</h3>
+              <span class="chip mono" id="active-preset-chip">Active: Balanced</span>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">Concurrent files <code class="key-hint">TG_MAX_GLOBAL_DOWNLOADS</code></span>
+                <input id="cfg-concurrency" class="input mono" type="number" min="1" max="8" />
+                <span class="field-help">Keep between <code>1–4</code>. Syncs with <code>TG_CONCURRENCY</code>.</span>
+              </label>
+
+              <label class="field toggle-field">
+                <span class="field-label">Multipart downloads <code class="key-hint">TG_ENABLE_MULTIPART</code></span>
+                <label class="switch-row">
+                  <input id="cfg-multipart" type="checkbox" />
+                  <span>Split large videos into parallel byte ranges</span>
+                </label>
+                <span class="field-help">Turn off only on slow HDDs or if encountering frequent resets.</span>
+              </label>
+
+              <label class="field">
+                <span class="field-label">Part size (MB) <code class="key-hint">TG_PART_SIZE_MB</code></span>
+                <input id="cfg-part-size" class="input mono" type="number" min="1" max="64" />
+                <span class="field-help">Size of each segment (<code>8</code> balanced, <code>16</code> aggressive).</span>
+              </label>
+
+              <label class="field">
+                <span class="field-label">Parallel parts per file <code class="key-hint">TG_MAX_PARALLEL_PARTS</code></span>
+                <input id="cfg-parallel-parts" class="input mono" type="number" min="1" max="12" />
+                <span class="field-help">Concurrent chunks per large file (<code>4</code> recommended).</span>
+              </label>
+
+              <label class="field">
+                <span class="field-label">Request chunk size <code class="key-hint">TG_REQUEST_SIZE_BYTES</code></span>
+                <select id="cfg-request-size" class="input mono">
+                  <option value="524288">512 KB (524288 B)</option>
+                  <option value="1048576">1 MB (1048576 B)</option>
+                  <option value="2097152">2 MB (2097152 B) — Balanced</option>
+                  <option value="4194304">4 MB (4194304 B) — Aggressive</option>
+                </select>
+                <span class="field-help">Larger chunks lower overhead on fast links.</span>
+              </label>
+
+              <label class="field">
+                <span class="field-label">Merge buffer (MB) <code class="key-hint">TG_MERGE_BUFFER_MB</code></span>
+                <input id="cfg-merge-buf" class="input mono" type="number" min="1" max="128" />
+                <span class="field-help">Buffer used when joining completed multipart segments.</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="guide-callout">
+            <div class="guide-head">
+              <span class="badge-teal mono">BENCHMARK GUIDE</span>
+              <strong>Realistic throughput expectations on Windows 10/11</strong>
+            </div>
+            <table class="data-table compact-table">
+              <thead>
+                <tr><th>Setup</th><th>Typical speed</th><th>Notes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Basic / HDD / high concurrency</td><td class="mono">0.5–2 MB/s</td><td>Disk thrashing &amp; frequent retries</td></tr>
+                <tr><td>Sequential + cryptg</td><td class="mono">2–4 MB/s</td><td>Steady, minimal FloodWait</td></tr>
+                <tr><td>Multipart + SSD + exclusions</td><td class="mono teal">4–10 MB/s</td><td>Recommended student setup</td></tr>
+                <tr><td>Best case (CDN + Ethernet)</td><td class="mono teal">10–15 MB/s</td><td>ISP &amp; datacenter dependent</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Settings Sub-tab 4: About & Source -->
+        <div class="subview" id="subview-about" hidden>
+          <div class="panel hero-about">
+            <div class="about-left">
+              <svg width="42" height="42" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <rect width="32" height="32" rx="8" fill="#0E1015" />
+                <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="7.25" stroke="white" stroke-opacity="0.16" />
+                <rect x="7" y="9" width="12" height="2.6" rx="1.3" fill="#5E6AD2" />
+                <rect x="21" y="9" width="4" height="2.6" rx="1.3" fill="#2DD4BF" />
+                <rect x="7" y="14.7" width="18" height="2.6" rx="1.3" fill="#F4F5F7" fill-opacity="0.92" />
+                <rect x="7" y="20.4" width="14.5" height="2.6" rx="1.3" fill="#F4F5F7" fill-opacity="0.42" />
+              </svg>
+              <div>
+                <h3>Shelfline for Windows</h3>
+                <p class="hint mono" id="about-runtime-meta">v0.5.0 · Python + Edge WebView2</p>
+                <p class="hint mono" id="update-status-text" aria-live="polite" style="margin-top:4px;"></p>
+              </div>
+            </div>
+            <div class="action-buttons">
+              <button class="btn btn-primary" id="btn-check-updates" type="button">Check for Updates</button>
+              <button class="btn btn-primary" id="btn-install-update" type="button" hidden>Download &amp; Install</button>
+              <button class="btn btn-ghost" id="btn-about-github" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.11.79-.25.79-.55v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a11 11 0 0 1 5.76 0c2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.13v3.16c0 .31.21.67.8.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+                <span>Open GitHub Repo</span>
+              </button>
+              <button class="btn btn-ghost" id="btn-about-copy-clone" type="button">Copy git clone</button>
+              <button class="btn btn-ghost" id="btn-about-open-data" type="button">Config folder</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header compact">
+              <div>
+                <h3>Source code &amp; developer files</h3>
+                <p class="hint" id="source-mode-hint">Want to inspect, modify, or build Shelfline yourself? Jump straight to the repository files below.</p>
+              </div>
+              <button class="btn btn-ghost" id="btn-open-repo-folder" type="button">Open Project Root</button>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>File</th>
+                    <th>Purpose</th>
+                    <th class="right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="source-files-body">
+                  <tr><td colspan="3" class="empty-cell">Loading repository map…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="guide-callout">
+              <div class="guide-head">
+                <span class="badge-accent mono">BUILD FROM SOURCE</span>
+                <strong>Run or rebuild on Windows</strong>
+              </div>
+              <div class="code-box stacked">
+                <code class="mono">git clone https://github.com/codehashira23/tg-downloader-telethon.git</code>
+                <code class="mono">pip install -r desktop/requirements-desktop.txt</code>
+                <code class="mono">python desktop/app.py</code>
+                <code class="mono">.\desktop\build.ps1</code>
+              </div>
+            </div>
+
+            <div class="guide-callout">
+              <div class="guide-head">
+                <span class="badge-teal mono">RESPONSIBLE USE</span>
+                <strong>Personal offline archival only</strong>
+              </div>
+              <p class="hint">Shelfline is built for students organizing study material they already have the right to keep offline. You are responsible for following platform terms, channel rules, and local copyright laws. Do not redistribute paid content without permission.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sticky Settings Save Bar -->
+        <div class="settings-savebar" id="settings-savebar">
+          <span class="hint mono" id="settings-save-status">Changes are written cleanly to your local <code>.env</code> file.</span>
+          <div class="action-buttons">
+            <button class="btn btn-ghost" id="btn-reset-settings" type="button">Reset balanced defaults</button>
+            <button class="btn btn-primary" id="btn-save-settings" type="button">Save Settings</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Manifest Inspector Modal -->
+  <div class="modal-backdrop" id="manifest-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="manifest-modal-title">
+      <div class="modal-header">
+        <div>
+          <h3 id="manifest-modal-title">manifest.json</h3>
+          <p class="hint mono" id="manifest-modal-meta"></p>
+        </div>
+        <button class="btn btn-ghost sm-btn" id="btn-close-manifest" type="button">Close</button>
+      </div>
+      <div class="table-wrap modal-table-wrap">
+        <table class="data-table compact-table">
+          <thead><tr><th>ID</th><th>Status</th><th>Filename</th><th>Size</th></tr></thead>
+          <tbody id="manifest-modal-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div class="toast mono" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

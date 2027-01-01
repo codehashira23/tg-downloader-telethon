@@ -463,7 +463,6 @@ class TelegramBulkDownloader:
                     part_path.unlink(missing_ok=True)
                     existing = 0
 
-                mode = "ab" if existing > 0 else "wb"
                 offset = start + existing
                 remaining = target_len - existing
 
@@ -471,32 +470,53 @@ class TelegramBulkDownloader:
                     downloaded_total += existing
                     on_progress(downloaded_total, expected_size)
 
-                if remaining <= 0:
-                    return
-
-                with part_path.open(mode) as part_fh:
-                    async for chunk in self.client.iter_download(
-                        file_input,
-                        offset=offset,
-                        request_size=self.settings.request_size_bytes,
-                        limit=remaining,
-                    ):
-                        if not chunk:
-                            continue
-                        if len(chunk) > remaining:
-                            chunk = chunk[:remaining]
-                        part_fh.write(chunk)
-                        wrote = len(chunk)
-                        remaining -= wrote
-                        offset += wrote
-                        async with total_lock:
-                            downloaded_total += wrote
-                            on_progress(downloaded_total, expected_size)
+                part_attempt = 0
+                while True:
+                    try:
                         if remaining <= 0:
                             break
 
-                if part_path.stat().st_size != target_len:
-                    raise IOError(f"part size mismatch for {part_path.name}")
+                        if part_path.exists():
+                            # Truncate the file to the tracked size to ensure no duplicate/corrupted bytes on retry
+                            current_size = part_path.stat().st_size
+                            expected_part_size = offset - start
+                            if current_size > expected_part_size:
+                                with part_path.open("r+b") as fh:
+                                    fh.truncate(expected_part_size)
+
+                        mode = "ab" if part_path.exists() else "wb"
+                        with part_path.open(mode) as part_fh:
+                            async for chunk in self.client.iter_download(
+                                file_input,
+                                offset=offset,
+                                request_size=self.settings.request_size_bytes,
+                                limit=remaining,
+                            ):
+                                if not chunk:
+                                    continue
+                                if len(chunk) > remaining:
+                                    chunk = chunk[:remaining]
+                                part_fh.write(chunk)
+                                wrote = len(chunk)
+                                remaining -= wrote
+                                offset += wrote
+                                async with total_lock:
+                                    downloaded_total += wrote
+                                    on_progress(downloaded_total, expected_size)
+                                if remaining <= 0:
+                                    break
+
+                        if part_path.stat().st_size == target_len:
+                            break
+                        else:
+                            raise IOError(f"part size mismatch for {part_path.name}: expected {target_len}, got {part_path.stat().st_size}")
+
+                    except (RPCError, IOError, OSError, TypeError, ValueError) as e:
+                        part_attempt += 1
+                        if part_attempt > self.settings.max_retries:
+                            raise e
+                        backoff = min(30, 2 ** part_attempt)
+                        await asyncio.sleep(backoff)
 
         await asyncio.gather(*(part_worker(i) for i in range(part_count)))
 
@@ -569,25 +589,73 @@ class TelegramBulkDownloader:
     async def resolve_entity(self, channel: str) -> Any:
         # Supports public username, t.me links, and private invite links.
         ch = channel.strip()
+        is_invite = False
         if "joinchat/" in ch or "t.me/+" in ch or ch.startswith("+"):
+            is_invite = True
             invite_hash = ch.split("/")[-1].lstrip("+")
             try:
-                await self.client(ImportChatInviteRequest(invite_hash))
+                updates = await self.client(ImportChatInviteRequest(invite_hash))
+                if updates and hasattr(updates, "chats") and updates.chats:
+                    return updates.chats[0]
             except RPCError:
                 pass
-            return await self.client.get_entity(ch)
 
-        if ch.startswith("https://t.me/"):
+        if not is_invite and ch.startswith("https://t.me/"):
             username = ch.rstrip("/").split("/")[-1]
             ch = username
 
+        target_clean = ch.lstrip("@").lower()
+
+        # 1. Try resolving using client.get_entity directly (uses cache if available)
         try:
-            await self.client(JoinChannelRequest(ch))
-        except RPCError:
-            pass
+            return await self.client.get_entity(ch)
+        except Exception as e:
+            print(f"Direct resolution for '{ch}' failed ({e}). Checking dialogs list...")
+
+        # 2. Try iterating dialogs to find a matching entity by username, title or ID
+        try:
+            async for dialog in self.client.iter_dialogs():
+                entity = dialog.entity
+                
+                # Check username
+                username = getattr(entity, "username", None)
+                if username and username.lower() == target_clean:
+                    print(f"Found channel '{dialog.name}' in dialogs by username match!")
+                    return entity
+                
+                # Check title
+                title = getattr(entity, "title", None)
+                if title and sanitize_filename(title).lower() == target_clean:
+                    print(f"Found channel '{dialog.name}' in dialogs by title match!")
+                    return entity
+
+                # Check ID
+                entity_id = getattr(entity, "id", None)
+                if entity_id is not None:
+                    str_id = str(entity_id)
+                    if str_id == target_clean or f"-100{str_id}" == target_clean or str_id == target_clean.replace("-100", ""):
+                        print(f"Found channel '{dialog.name}' in dialogs by ID match!")
+                        return entity
+        except Exception as dialog_err:
+            print(f"Failed to scan dialogs: {dialog_err}")
+
+        # 3. If still not found and not an invite, try joining the public channel and resolving again
+        if not is_invite:
+            try:
+                print(f"Attempting to join channel '{ch}'...")
+                await self.client(JoinChannelRequest(ch))
+            except RPCError as join_err:
+                print(f"Failed to join channel: {join_err}")
+            
+            try:
+                return await self.client.get_entity(ch)
+            except Exception as final_err:
+                raise final_err
+
+        # If it was an invite link and not found in dialogs, try one last get_entity
         return await self.client.get_entity(ch)
 
-    async def download_channel(self, channel: str) -> None:
+    async def download_channel(self, channel: str, from_id: Optional[int] = None, to_id: Optional[int] = None) -> None:
         entity = await self.resolve_entity(channel)
         channel_name = sanitize_filename(getattr(entity, "title", str(channel)))
         root = self.settings.output_dir / channel_name
@@ -597,8 +665,18 @@ class TelegramBulkDownloader:
         self._normalize_existing_manifest_filenames(root, manifest)
 
         messages = []
-        async for msg in self.client.iter_messages(entity, reverse=True):
+        iter_kwargs = {}
+        if from_id is not None:
+            iter_kwargs["min_id"] = max(0, from_id - 1)
+        if to_id is not None:
+            iter_kwargs["max_id"] = to_id + 1
+
+        async for msg in self.client.iter_messages(entity, reverse=True, **iter_kwargs):
             if msg and msg.media and is_supported_media(msg):
+                if from_id is not None and msg.id < from_id:
+                    continue
+                if to_id is not None and msg.id > to_id:
+                    continue
                 messages.append(msg)
 
         total = len(messages)
@@ -710,6 +788,10 @@ class TelegramBulkDownloader:
                 attempt = 0
                 while True:
                     try:
+                        if not self.client.is_connected():
+                            print("\nTelegram client disconnected. Reconnecting...")
+                            await self.client.connect()
+
                         await asyncio.sleep(self.settings.download_delay)
 
                         last_current = 0
@@ -786,15 +868,15 @@ class TelegramBulkDownloader:
                     except FloodWaitError as e:
                         print(f"\nFloodWait: pausing {e.seconds}s globally")
                         await self.flood.set_wait(int(e.seconds))
-                    except (RPCError, IOError, OSError, TypeError) as e:
+                    except (RPCError, IOError, OSError, TypeError, ValueError) as e:
                         attempt += 1
                         state.retries += 1
                         render_status()
-                        self._cleanup_temp_artifacts(temp_path)
                         if isinstance(e, TypeError):
                             # Usually non-downloadable media shape from Telegram API.
                             attempt = self.settings.max_retries + 1
                         if attempt > self.settings.max_retries:
+                            self._cleanup_temp_artifacts(temp_path)
                             print(f"\nFailed msg {msg.id}: {e}")
                             state.active -= 1
                             state.failed += 1
@@ -876,7 +958,7 @@ def load_settings() -> Settings:
     )
 
 
-async def run(channels: list[str]) -> None:
+async def run(channels: list[str], from_id: Optional[int] = None, to_id: Optional[int] = None) -> None:
     settings = load_settings()
     settings.output_dir.mkdir(parents=True, exist_ok=True)
     client = TelegramClient(
@@ -900,7 +982,7 @@ async def run(channels: list[str]) -> None:
 
     downloader = TelegramBulkDownloader(client, settings)
     for ch in channels:
-        await downloader.download_channel(ch)
+        await downloader.download_channel(ch, from_id=from_id, to_id=to_id)
 
     await client.disconnect()
 
@@ -908,12 +990,14 @@ async def run(channels: list[str]) -> None:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Telegram bulk media downloader")
     parser.add_argument("channels", nargs="+", help="Channel username/link/invite")
+    parser.add_argument("--from-id", type=int, default=None, help="Start message ID (inclusive)")
+    parser.add_argument("--to-id", type=int, default=None, help="End message ID (inclusive)")
     return parser.parse_args()
 
 
 if __name__ == "__main__":
     args = parse_args()
     try:
-        asyncio.run(run(args.channels))
+        asyncio.run(run(args.channels, from_id=args.from_id, to_id=args.to_id))
     except ConfigError as e:
         print(f"Configuration error:\n{e}")
