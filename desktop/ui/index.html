@@ -1,9 +1,20 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="midnight">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Shelfline — Offline Study Archiver</title>
+  <script>
+    (function () {
+      try {
+        var t = (localStorage.getItem('shelfline-theme') || 'midnight').toLowerCase();
+        var ok = ['midnight', 'amoled', 'daylight', 'sand'];
+        document.documentElement.setAttribute('data-theme', ok.indexOf(t) >= 0 ? t : 'midnight');
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'midnight');
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -43,6 +54,12 @@
           <span>Activity</span>
         </button>
 
+        <button class="nav-item" data-tab="guide" role="tab" aria-selected="false" id="tab-btn-guide">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+          <span>API Setup</span>
+          <span class="nav-pill warn mono" id="nav-guide-badge" hidden>Setup</span>
+        </button>
+
         <button class="nav-item" data-tab="settings" role="tab" aria-selected="false" id="tab-btn-settings">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span>Settings</span>
@@ -60,6 +77,27 @@
             <span class="sep">·</span>
             <span id="sidebar-cryptg-chip">cryptg —</span>
           </div>
+        </div>
+
+        <div class="theme-quick-bar" role="group" aria-label="Quick theme switcher">
+          <span class="theme-quick-label">Theme</span>
+          <div class="theme-quick-swatches">
+            <button class="theme-quick-btn" data-theme-btn="midnight" type="button" title="Midnight (Dark · Free)" aria-label="Midnight dark theme" aria-pressed="true">
+              <span class="theme-swatch-dot swatch-midnight"></span>
+            </button>
+            <button class="theme-quick-btn" data-theme-btn="amoled" type="button" title="AMOLED (Dark · Free)" aria-label="AMOLED dark theme" aria-pressed="false">
+              <span class="theme-swatch-dot swatch-amoled"></span>
+            </button>
+            <button class="theme-quick-btn" data-theme-btn="daylight" type="button" title="Daylight (Light · Free)" aria-label="Daylight light theme" aria-pressed="false">
+              <span class="theme-swatch-dot swatch-daylight"></span>
+            </button>
+            <button class="theme-quick-btn" data-theme-btn="sand" type="button" title="Sand (Light · Free)" aria-label="Sand light theme" aria-pressed="false">
+              <span class="theme-swatch-dot swatch-sand"></span>
+            </button>
+          </div>
+          <button class="theme-quick-more" data-goto-appearance type="button" title="Open Appearance theme gallery" aria-label="Open theme gallery">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          </button>
         </div>
 
         <button class="sidebar-link" id="sidebar-github-btn" type="button" title="Open GitHub repository">
@@ -293,21 +331,234 @@
         </div>
       </section>
 
-      <!-- TAB 4: SETTINGS (4 Organized Sub-tabs with inline guidance) -->
+      <!-- TAB 4: TELEGRAM API SETUP GUIDE -->
+      <section class="view" id="view-guide" role="tabpanel" aria-labelledby="tab-btn-guide" hidden>
+        <div class="panel guide-hero">
+          <div class="guide-hero-copy">
+            <div class="guide-hero-badges">
+              <span class="badge-accent mono">QUICK START</span>
+              <span class="badge-teal mono">TAKES ~2 MIN</span>
+              <span class="chip mono">100% Free &amp; Local</span>
+            </div>
+            <h2>Power up Shelfline with your own Telegram API keys</h2>
+            <p class="hint">
+              Telegram requires every personal desktop client to identify itself with an <strong>API ID</strong> and <strong>API Hash</strong>.
+              Using your own free developer keys lets Shelfline connect <strong>directly</strong> from your PC to Telegram — no third-party servers, no limits, and full access to any channel you have joined.
+            </p>
+            <div class="guide-status-row mono">
+              <span class="guide-status-pill" id="guide-status-id">
+                <span class="dot idle"></span>
+                <span>TG_API_ID: Checking…</span>
+              </span>
+              <span class="guide-status-pill" id="guide-status-hash">
+                <span class="dot idle"></span>
+                <span>TG_API_HASH: Checking…</span>
+              </span>
+              <span class="guide-status-pill" id="guide-status-session">
+                <span class="dot idle"></span>
+                <span>Session: Checking…</span>
+              </span>
+            </div>
+          </div>
+          <div class="guide-hero-actions">
+            <button class="btn btn-primary" data-goto-account type="button">Go to Account &amp; API →</button>
+            <button class="btn btn-ghost" data-open-url="https://my.telegram.org/apps" type="button">Open my.telegram.org/apps ↗</button>
+          </div>
+        </div>
+
+        <div class="guide-steps-grid">
+          <article class="panel step-card">
+            <div class="step-head">
+              <span class="step-num mono">01</span>
+              <div>
+                <h3>Sign in on Telegram's developer portal</h3>
+                <p class="hint">Official Telegram website — safe and free forever.</p>
+              </div>
+            </div>
+            <ol class="guide-list">
+              <li>Click <button class="link-btn" data-open-url="https://my.telegram.org/apps" type="button">my.telegram.org/apps</button> to open the official portal in your browser.</li>
+              <li>Enter your Telegram phone number in <strong>international format</strong> (e.g., <code>+919876543210</code> or <code>+15551234567</code>).</li>
+              <li>Copy the confirmation code from the official <strong>Telegram</strong> chat inside your Telegram app (not SMS) and sign in.</li>
+            </ol>
+          </article>
+
+          <article class="panel step-card">
+            <div class="step-head">
+              <span class="step-num mono">02</span>
+              <div>
+                <h3>Create a new application</h3>
+                <p class="hint">Select <strong>API development tools</strong>, then fill in the form.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table compact-table copy-table">
+                <thead>
+                  <tr>
+                    <th>Field</th>
+                    <th>Recommended value</th>
+                    <th class="right">Copy</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="primary">App title</td>
+                    <td class="mono">Shelfline Desktop</td>
+                    <td class="right"><button class="btn btn-ghost sm-btn" data-copy-text="Shelfline Desktop" data-copy-label="App title copied" type="button">Copy</button></td>
+                  </tr>
+                  <tr>
+                    <td class="primary">Short name</td>
+                    <td class="mono">shelfline</td>
+                    <td class="right"><button class="btn btn-ghost sm-btn" data-copy-text="shelfline" data-copy-label="Short name copied" type="button">Copy</button></td>
+                  </tr>
+                  <tr>
+                    <td class="primary">URL</td>
+                    <td class="muted-cell">Leave blank (optional)</td>
+                    <td class="right">—</td>
+                  </tr>
+                  <tr>
+                    <td class="primary">Platform</td>
+                    <td class="mono">Desktop</td>
+                    <td class="right">—</td>
+                  </tr>
+                  <tr>
+                    <td class="primary">Description</td>
+                    <td class="mono">Personal offline study archiver</td>
+                    <td class="right"><button class="btn btn-ghost sm-btn" data-copy-text="Personal offline study archiver" data-copy-label="Description copied" type="button">Copy</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="hint mt-8">Click <strong>Create application</strong> at the bottom of the page.</p>
+          </article>
+
+          <article class="panel step-card step-span-2">
+            <div class="step-head">
+              <span class="step-num mono">03</span>
+              <div>
+                <h3>Copy both credentials carefully</h3>
+                <p class="hint">Match each value to the exact field in Shelfline so nothing gets swapped.</p>
+              </div>
+            </div>
+            <div class="cred-compare-grid">
+              <div class="cred-box">
+                <div class="cred-box-top">
+                  <span class="badge-accent mono">TG_API_ID</span>
+                  <span class="chip mono">Numbers only</span>
+                </div>
+                <div class="cred-example mono">12345678</div>
+                <p class="hint">Short numeric ID shown as <strong>App api_id</strong> on the portal. Paste into <strong>Settings → Account &amp; API → API ID</strong>.</p>
+              </div>
+              <div class="cred-box secret">
+                <div class="cred-box-top">
+                  <span class="badge-warn mono">TG_API_HASH</span>
+                  <span class="chip mono">Secret · 32 hex chars</span>
+                </div>
+                <div class="cred-example mono">a1b2c3d4e5f60718293a4b5c6d7e8f90</div>
+                <p class="hint">Long hex string shown as <strong>App api_hash</strong>. Treat like a password — never share screenshots. Paste into <strong>API Hash</strong>.</p>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel step-card step-span-2">
+            <div class="step-head">
+              <span class="step-num mono">04</span>
+              <div>
+                <h3>Where to put them to power up Shelfline</h3>
+                <p class="hint">Follow this path once — your credentials and session stay saved on this computer.</p>
+              </div>
+            </div>
+
+            <div class="path-flow" aria-label="Where to enter Telegram API keys in Shelfline">
+              <span class="path-crumb">1. <strong>Settings</strong></span>
+              <span class="path-arrow" aria-hidden="true">→</span>
+              <span class="path-crumb">2. <strong>Account &amp; API</strong></span>
+              <span class="path-arrow" aria-hidden="true">→</span>
+              <span class="path-crumb">3. Paste <code>API ID</code> &amp; <code>API Hash</code></span>
+              <span class="path-arrow" aria-hidden="true">→</span>
+              <span class="path-crumb">4. <strong>Save Settings</strong></span>
+              <span class="path-arrow" aria-hidden="true">→</span>
+              <span class="path-crumb">5. <strong>Send OTP</strong> &amp; Sign in</span>
+            </div>
+
+            <div class="guide-action-bar">
+              <p class="hint">After signing in with the OTP (and 2FA password if enabled), switch back to <strong>Download</strong> and paste any channel link to begin archiving.</p>
+              <button class="btn btn-primary" data-goto-account type="button">Paste keys in Account &amp; API →</button>
+            </div>
+
+            <div class="guide-env-box">
+              <div class="guide-env-head">
+                <span class="badge-teal mono">CLI / .ENV USERS</span>
+                <span class="hint">Running <code>python tg_downloader.py</code> directly? Put these two lines in your local <code>.env</code> file:</span>
+              </div>
+              <div class="code-box">
+                <code class="mono" id="guide-env-snippet">TG_API_ID=12345678
+TG_API_HASH=your_32_character_api_hash_here</code>
+                <button class="btn btn-ghost sm-btn" data-copy-text="TG_API_ID=12345678&#10;TG_API_HASH=your_32_character_api_hash_here" data-copy-label=".env snippet copied" type="button">Copy</button>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="two-col">
+          <div class="guide-callout">
+            <div class="guide-head">
+              <span class="badge-teal mono">PRIVACY &amp; SECURITY</span>
+              <strong>Where your keys are stored</strong>
+            </div>
+            <ul class="bullet-list">
+              <li><strong>Local only:</strong> Shelfline never sends your <code>api_id</code>, <code>api_hash</code>, or session to any external server other than Telegram itself.</li>
+              <li><strong>Encrypted storage:</strong> In the installed Windows app, secrets are protected with <strong id="guide-storage-label">Windows Credential Manager (DPAPI)</strong>.</li>
+              <li><strong>Full control:</strong> Remove your credentials and sign out anytime from <strong>Settings → Account &amp; API → Wipe secrets</strong>.</li>
+              <li><strong>Keep it private:</strong> Never commit <code>.env</code> or <code>*.session</code> files to GitHub or share screenshots with <code>api_hash</code> visible.</li>
+            </ul>
+          </div>
+
+          <div class="guide-callout">
+            <div class="guide-head">
+              <span class="badge-accent mono">TROUBLESHOOTING</span>
+              <strong>Common issues &amp; quick fixes</strong>
+            </div>
+            <div class="faq-list">
+              <div class="faq-item">
+                <strong>Portal shows “ERROR” on Create application?</strong>
+                <span>Disable VPN/ad-blocker, try an incognito window or another browser, and use letters only in Short name (no spaces or symbols).</span>
+              </div>
+              <div class="faq-item">
+                <strong>Didn’t get the login code on my.telegram.org?</strong>
+                <span>Telegram sends portal login codes inside the <strong>Telegram app chat</strong> named “Telegram” — not via SMS.</span>
+              </div>
+              <div class="faq-item">
+                <strong>Can it archive private channels?</strong>
+                <span>Yes — once signed in, Shelfline can archive any public or private channel/group your account has already joined.</span>
+              </div>
+              <div class="faq-item">
+                <strong>Do I need to repeat this every time?</strong>
+                <span>No. You only create the API keys and sign in once per PC. Your local session stays ready across app restarts.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: SETTINGS (5 Organized Sub-tabs with inline guidance) -->
       <section class="view" id="view-settings" role="tabpanel" aria-labelledby="tab-btn-settings" hidden>
         <div class="subtab-bar" role="tablist" aria-label="Settings sections">
           <button class="subtab active" data-subtab="account" role="tab" aria-selected="true">Account &amp; API</button>
           <button class="subtab" data-subtab="storage" role="tab" aria-selected="false">Downloads &amp; Storage</button>
           <button class="subtab" data-subtab="speed" role="tab" aria-selected="false">Speed &amp; Performance</button>
+          <button class="subtab" data-subtab="appearance" role="tab" aria-selected="false">Appearance</button>
           <button class="subtab" data-subtab="about" role="tab" aria-selected="false">About &amp; Source</button>
         </div>
 
         <!-- Settings Sub-tab 1: Account & API -->
         <div class="subview active" id="subview-account">
           <div class="guide-callout">
-            <div class="guide-head">
-              <span class="badge-accent mono">SETUP GUIDE</span>
-              <strong>How to get your API credentials (takes 2 minutes)</strong>
+            <div class="guide-head spread">
+              <div class="guide-head-left">
+                <span class="badge-accent mono">SETUP GUIDE</span>
+                <strong>How to get your API credentials (takes 2 minutes)</strong>
+              </div>
+              <button class="btn btn-ghost sm-btn" data-goto-tab="guide" type="button">Full step-by-step guide →</button>
             </div>
             <ol class="guide-steps">
               <li>Open <button class="link-btn" data-open-url="https://my.telegram.org/apps" type="button">my.telegram.org/apps</button> and sign in with your phone number.</li>
@@ -574,7 +825,46 @@
           </div>
         </div>
 
-        <!-- Settings Sub-tab 4: About & Source -->
+        <!-- Settings Sub-tab 4: Appearance & Themes -->
+        <div class="subview" id="subview-appearance" hidden>
+          <div class="panel">
+            <div class="panel-header compact">
+              <div>
+                <h3>Theme Gallery</h3>
+                <p class="hint">Inspired by AntiGem’s clean studio palettes — 2 dark and 2 light themes, completely free and built right in. Switches apply and save immediately.</p>
+              </div>
+              <span class="chip teal-chip mono">4 Free Themes</span>
+            </div>
+
+            <div class="theme-group">
+              <div class="theme-group-label mono">
+                <span>Dark Themes (2)</span>
+                <span class="sep">·</span>
+                <span>Low-glare evening workspaces</span>
+              </div>
+              <div class="theme-grid" id="theme-gallery-dark"></div>
+            </div>
+
+            <div class="theme-group mt-16">
+              <div class="theme-group-label mono">
+                <span>Light Themes (2)</span>
+                <span class="sep">·</span>
+                <span>Crisp daytime &amp; warm paper reading modes</span>
+              </div>
+              <div class="theme-grid" id="theme-gallery-light"></div>
+            </div>
+
+            <div class="micro-strip mono">
+              <span>Current: <strong id="appearance-current-label">Midnight</strong></span>
+              <span class="sep">·</span>
+              <span>Saved automatically to your local config</span>
+              <span class="sep">·</span>
+              <span>Tip: use the 4 swatches in the bottom-left sidebar to switch anytime</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Settings Sub-tab 5: About & Source -->
         <div class="subview" id="subview-about" hidden>
           <div class="panel hero-about">
             <div class="about-left">

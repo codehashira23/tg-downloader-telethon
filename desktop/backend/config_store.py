@@ -13,6 +13,15 @@ GITHUB_REPO_URL = "https://github.com/codehashira23/tg-downloader-telethon"
 GITHUB_BLOB_BASE = f"{GITHUB_REPO_URL}/blob/main"
 APP_VERSION = "0.5.0"
 
+AVAILABLE_THEMES = ("midnight", "amoled", "daylight", "sand")
+DEFAULT_THEME = "midnight"
+THEME_BG_COLORS: Dict[str, str] = {
+    "midnight": "#07080A",
+    "amoled": "#000000",
+    "daylight": "#F5F7FB",
+    "sand": "#F4EFE6",
+}
+
 SOURCE_FILES_META = [
     {
         "id": "engine_core",
@@ -126,6 +135,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "TG_PART_SIZE_MB": 8,
     "TG_MAX_PARALLEL_PARTS": 4,
     "TG_MERGE_BUFFER_MB": 16,
+    "SHELFLINE_THEME": DEFAULT_THEME,
 }
 
 
@@ -209,6 +219,11 @@ def _parse_float(val: Any, default: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, parsed))
 
 
+def _parse_theme(val: Any, default: str = DEFAULT_THEME) -> str:
+    s = str(val or "").strip().lower()
+    return s if s in AVAILABLE_THEMES else default
+
+
 def parse_env_file(env_path: Path) -> Dict[str, str]:
     values: Dict[str, str] = {}
     if not env_path.is_file():
@@ -278,6 +293,7 @@ class ConfigStore:
         cfg["TG_PART_SIZE_MB"] = _parse_int(raw.get("TG_PART_SIZE_MB"), 8, 1, 64)
         cfg["TG_MAX_PARALLEL_PARTS"] = _parse_int(raw.get("TG_MAX_PARALLEL_PARTS"), 4, 1, 12)
         cfg["TG_MERGE_BUFFER_MB"] = _parse_int(raw.get("TG_MERGE_BUFFER_MB"), 16, 1, 128)
+        cfg["SHELFLINE_THEME"] = _parse_theme(raw.get("SHELFLINE_THEME"), DEFAULT_THEME)
         return cfg
 
     def sanitize_update(self, updates: Dict[str, Any]) -> Dict[str, Any]:
@@ -353,6 +369,13 @@ class ConfigStore:
             merged["TG_MERGE_BUFFER_MB"] = _parse_int(
                 updates["TG_MERGE_BUFFER_MB"], current["TG_MERGE_BUFFER_MB"], 1, 128
             )
+        if "SHELFLINE_THEME" in updates:
+            theme_val = str(updates["SHELFLINE_THEME"]).strip().lower()
+            if theme_val not in AVAILABLE_THEMES:
+                raise ValueError(
+                    f"Unknown theme '{theme_val}'. Choose one of: {', '.join(AVAILABLE_THEMES)}."
+                )
+            merged["SHELFLINE_THEME"] = theme_val
         return merged
 
     def validate_output_dir(self, path: Path) -> None:
@@ -532,6 +555,8 @@ class ConfigStore:
             "cryptg_available": has_cryptg(),
             "active_preset": self.detect_active_preset(cfg),
             "presets": SPEED_PRESETS,
+            "theme": cfg.get("SHELFLINE_THEME", DEFAULT_THEME),
+            "available_themes": list(AVAILABLE_THEMES),
             "python_version": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
             "frozen": bool(getattr(sys, "frozen", False)),
             "source_files": self.build_source_files(),

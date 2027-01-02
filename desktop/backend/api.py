@@ -8,7 +8,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from backend import updater
-from backend.config_store import APP_VERSION, GITHUB_REPO_URL, SPEED_PRESETS, ConfigStore
+from backend.config_store import (
+    APP_VERSION,
+    AVAILABLE_THEMES,
+    GITHUB_REPO_URL,
+    SPEED_PRESETS,
+    ConfigStore,
+)
 from backend.engine import DesktopEngine
 from backend.library import read_manifest_preview, scan_library
 
@@ -53,6 +59,17 @@ class ShelflineAPI:
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
 
+    def set_theme(self, theme_id: str) -> Dict[str, Any]:
+        """Persist only the selected UI theme without altering other settings."""
+        normalized = str(theme_id or "").strip().lower()
+        if normalized not in AVAILABLE_THEMES:
+            return {"ok": False, "error": f"Unknown theme: {theme_id}"}
+        try:
+            self.store.save({"SHELFLINE_THEME": normalized})
+            return {"ok": True, "theme": normalized}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
     def apply_preset(self, preset_id: str) -> Dict[str, Any]:
         preset = SPEED_PRESETS.get(preset_id)
         if not preset:
@@ -62,13 +79,14 @@ class ShelflineAPI:
 
     def reset_defaults(self) -> Dict[str, Any]:
         cfg = self.store.load()
-        # Preserve user's API credentials & session name
+        # Preserve user's API credentials, session name, and chosen theme
         balanced = {k: v for k, v in SPEED_PRESETS["balanced"].items() if k.startswith("TG_")}
         balanced.update(
             {
                 "TG_API_ID": cfg["TG_API_ID"],
                 "TG_API_HASH": cfg["TG_API_HASH"],
                 "TG_SESSION_NAME": cfg["TG_SESSION_NAME"],
+                "SHELFLINE_THEME": cfg.get("SHELFLINE_THEME", "midnight"),
                 "TG_MAX_RETRIES": 5,
                 "TG_MANIFEST_FLUSH_FILES": 20,
                 "TG_MANIFEST_FLUSH_SECONDS": 30,

@@ -15,17 +15,113 @@
       title: 'Activity',
       subtitle: 'Real-time transfer speed, retries, FloodWait pauses, and session logs.',
     },
+    guide: {
+      title: 'Telegram API Setup',
+      subtitle: 'Get your free api_id and api_hash from my.telegram.org and connect Shelfline in 2 minutes.',
+    },
     settings: {
       title: 'Settings',
-      subtitle: 'Configure API credentials, storage, speed tuning, and inspect source code.',
+      subtitle: 'Configure API credentials, storage, speed tuning, themes, and source code.',
     },
   };
+
+  const THEME_STORAGE_KEY = 'shelfline-theme';
+  const THEMES = [
+    {
+      id: 'midnight',
+      name: 'Midnight',
+      mode: 'dark',
+      isDefault: true,
+      desc: 'Deep obsidian studio slate with balanced indigo and teal precision accents.',
+      preview: {
+        canvas: '#07080a',
+        sidebar: '#0e1015',
+        card: '#14171f',
+        ink: '#f4f5f7',
+        accent: '#5e6ad2',
+        signal: '#2dd4bf',
+      },
+      spark: {
+        line: '#2dd4bf',
+        fillTop: 'rgba(45, 212, 191, 0.28)',
+        fillBot: 'rgba(94, 106, 210, 0.02)',
+        grid: 'rgba(255, 255, 255, 0.07)',
+        text: '#6b7280',
+      },
+    },
+    {
+      id: 'amoled',
+      name: 'AMOLED',
+      mode: 'dark',
+      desc: 'True pitch-black OLED surface with crisp hairlines, violet & cyan glow.',
+      preview: {
+        canvas: '#000000',
+        sidebar: '#070709',
+        card: '#111118',
+        ink: '#fafafa',
+        accent: '#7c5cff',
+        signal: '#38bdf8',
+      },
+      spark: {
+        line: '#38bdf8',
+        fillTop: 'rgba(56, 189, 248, 0.26)',
+        fillBot: 'rgba(124, 92, 255, 0.02)',
+        grid: 'rgba(255, 255, 255, 0.09)',
+        text: '#707887',
+      },
+    },
+    {
+      id: 'daylight',
+      name: 'Daylight',
+      mode: 'light',
+      desc: 'Clean, airy neutral workspace with crisp slate typography and indigo accents.',
+      preview: {
+        canvas: '#f5f7fb',
+        sidebar: '#ffffff',
+        card: '#eef2f7',
+        ink: '#0f172a',
+        accent: '#4f46e5',
+        signal: '#0f766e',
+      },
+      spark: {
+        line: '#0f766e',
+        fillTop: 'rgba(15, 118, 110, 0.20)',
+        fillBot: 'rgba(79, 70, 229, 0.02)',
+        grid: 'rgba(15, 23, 42, 0.09)',
+        text: '#64748b',
+      },
+    },
+    {
+      id: 'sand',
+      name: 'Sand',
+      mode: 'light',
+      desc: 'Warm paper-toned reading theme with espresso ink, terracotta & sage tones.',
+      preview: {
+        canvas: '#f4efe6',
+        sidebar: '#fbf8f2',
+        card: '#ebe2d2',
+        ink: '#2b241d',
+        accent: '#c25e2e',
+        signal: '#1b6b61',
+      },
+      spark: {
+        line: '#1b6b61',
+        fillTop: 'rgba(27, 107, 97, 0.20)',
+        fillBot: 'rgba(194, 94, 46, 0.02)',
+        grid: 'rgba(58, 44, 30, 0.11)',
+        text: '#7d6d5b',
+      },
+    },
+  ];
+  const THEME_MAP = Object.fromEntries(THEMES.map((t) => [t.id, t]));
 
   const state = {
     config: {},
     meta: {},
     snapshot: null,
     library: null,
+    theme: 'midnight',
+    authStatus: null,
     logFilter: 'all',
     pollTimer: null,
     toastTimer: null,
@@ -85,6 +181,161 @@
     }
   }
 
+  // --- Themes (2 Dark + 2 Light, Free) ---
+
+  function getSavedLocalTheme() {
+    try {
+      const val = (localStorage.getItem(THEME_STORAGE_KEY) || '').trim().toLowerCase();
+      return THEME_MAP[val] ? val : 'midnight';
+    } catch {
+      return 'midnight';
+    }
+  }
+
+  function renderThemeGallery() {
+    const darkHost = $('#theme-gallery-dark');
+    const lightHost = $('#theme-gallery-light');
+    if (!darkHost || !lightHost) return;
+
+    const makeCard = (t) => {
+      const p = t.preview;
+      const active = t.id === state.theme;
+      const modeLabel = t.mode === 'dark' ? 'Dark' : 'Light';
+      return `
+        <button class="theme-card ${active ? 'active' : ''}" data-theme-card="${esc(t.id)}" type="button" aria-pressed="${active}">
+          <div class="theme-preview" style="background:${p.canvas};" aria-hidden="true">
+            <div class="tp-sidebar" style="background:${p.sidebar};">
+              <div class="tp-nav active" style="background:${p.accent};"></div>
+              <div class="tp-nav" style="background:${p.ink};"></div>
+              <div class="tp-nav" style="background:${p.ink};width:75%;"></div>
+            </div>
+            <div class="tp-main">
+              <div class="tp-row">
+                <span class="tp-title" style="background:${p.ink};opacity:0.8;"></span>
+                <span class="tp-pill" style="background:${p.accent};"></span>
+              </div>
+              <div class="tp-cards">
+                <div class="tp-card" style="background:${p.card};">
+                  <div class="tp-line" style="background:${p.ink};"></div>
+                  <div class="tp-bar" style="background:rgba(128,128,128,0.22);">
+                    <div class="tp-bar-fill" style="width:72%;background:${p.signal};"></div>
+                  </div>
+                </div>
+                <div class="tp-card" style="background:${p.card};">
+                  <div class="tp-line" style="background:${p.ink};width:52%;"></div>
+                  <div class="tp-bar" style="background:rgba(128,128,128,0.22);">
+                    <div class="tp-bar-fill" style="width:45%;background:${p.accent};"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="theme-meta">
+            <div class="theme-title-row">
+              <span class="theme-name">${esc(t.name)}</span>
+              ${t.isDefault ? '<span class="badge-mode mono">Default</span>' : ''}
+            </div>
+            <div class="theme-badges mono">
+              <span class="badge-mode">${modeLabel}</span>
+              <span class="badge-free">Free</span>
+              <span class="badge-active" ${active ? '' : 'hidden'}>Active</span>
+            </div>
+          </div>
+          <p class="theme-desc">${esc(t.desc)}</p>
+        </button>
+      `;
+    };
+
+    darkHost.innerHTML = THEMES.filter((t) => t.mode === 'dark').map(makeCard).join('');
+    lightHost.innerHTML = THEMES.filter((t) => t.mode === 'light').map(makeCard).join('');
+
+    $$('[data-theme-card]').forEach((btn) => {
+      btn.addEventListener('click', () => applyTheme(btn.dataset.themeCard));
+    });
+  }
+
+  function applyTheme(themeId, { persist = true, silent = false } = {}) {
+    const normalized = String(themeId || '').trim().toLowerCase();
+    const theme = THEME_MAP[normalized] || THEME_MAP.midnight;
+    state.theme = theme.id;
+
+    document.documentElement.setAttribute('data-theme', theme.id);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme.id);
+    } catch {
+      // ignore storage errors
+    }
+
+    $$('[data-theme-btn]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.themeBtn === theme.id));
+    });
+
+    $$('[data-theme-card]').forEach((card) => {
+      const active = card.dataset.themeCard === theme.id;
+      card.classList.toggle('active', active);
+      card.setAttribute('aria-pressed', String(active));
+      const badge = card.querySelector('.badge-active');
+      if (badge) badge.hidden = !active;
+    });
+
+    const curLbl = $('#appearance-current-label');
+    if (curLbl) {
+      curLbl.textContent = `${theme.name} (${theme.mode === 'dark' ? 'Dark' : 'Light'} · Free)`;
+    }
+
+    if (!$('#view-activity').hidden) {
+      drawSparkline(state.snapshot?.speed_history || []);
+    }
+
+    if (persist && hasApi() && typeof window.pywebview.api.set_theme === 'function') {
+      window.pywebview.api.set_theme(theme.id).catch(() => {});
+    }
+    if (!silent) {
+      showToast(`Theme switched to ${theme.name} (${theme.mode === 'dark' ? 'Dark' : 'Light'})`);
+    }
+  }
+
+  function setStatusPill(el, dotClass, text) {
+    if (!el) return;
+    el.innerHTML = `<span class="dot ${esc(dotClass)}"></span><span>${esc(text)}</span>`;
+  }
+
+  function updateGuideStatus() {
+    const hasId = Boolean(String(state.config?.TG_API_ID || '').trim());
+    const hasHash = Boolean(String(state.config?.TG_API_HASH || '').trim());
+    const missing = !hasId || !hasHash;
+
+    setStatusPill($('#guide-status-id'), hasId ? 'ok' : 'warn', hasId ? 'TG_API_ID: Configured' : 'TG_API_ID: Not set');
+    setStatusPill($('#guide-status-hash'), hasHash ? 'ok' : 'warn', hasHash ? 'TG_API_HASH: Configured' : 'TG_API_HASH: Not set');
+
+    const auth = state.authStatus;
+    if (auth) {
+      if (auth.authorized) {
+        setStatusPill($('#guide-status-session'), 'ok', `Session: ${auth.label || 'Signed in'}`);
+      } else if (auth.label === 'Check failed') {
+        setStatusPill($('#guide-status-session'), 'err', 'Session: Check failed');
+      } else {
+        setStatusPill($('#guide-status-session'), 'warn', `Session: ${auth.label || 'Sign in needed'}`);
+      }
+    } else if (state.meta?.session_exists) {
+      setStatusPill($('#guide-status-session'), 'ok', 'Session: Saved locally');
+    } else if (!missing) {
+      setStatusPill($('#guide-status-session'), 'warn', 'Session: Sign in needed');
+    } else {
+      setStatusPill($('#guide-status-session'), 'warn', 'Session: Add keys first');
+    }
+
+    const storageEl = $('#guide-storage-label');
+    if (storageEl && state.meta?.credential_storage) {
+      storageEl.textContent = state.meta.credential_storage;
+    }
+
+    const navBadge = $('#nav-guide-badge');
+    if (navBadge) {
+      navBadge.hidden = !missing;
+    }
+  }
+
   // --- Navigation ---
 
   function switchTab(tabId) {
@@ -99,9 +350,13 @@
     });
     $('#page-title').textContent = TAB_META[tabId].title;
     $('#page-subtitle').textContent = TAB_META[tabId].subtitle;
+    const mainArea = $('.main-area');
+    if (mainArea) mainArea.scrollTop = 0;
 
     if (tabId === 'library') {
       refreshLibrary();
+    } else if (tabId === 'guide') {
+      updateGuideStatus();
     } else if (tabId === 'activity' && state.snapshot) {
       drawSparkline(state.snapshot.speed_history || []);
     }
@@ -116,8 +371,8 @@
     $$('.subview').forEach((panel) => {
       panel.hidden = panel.id !== `subview-${subId}`;
     });
-    // Hide save bar on About & Source tab since it's read-only
-    $('#settings-savebar').hidden = subId === 'about';
+    // Hide save bar on read-only / instant-apply subtabs
+    $('#settings-savebar').hidden = subId === 'about' || subId === 'appearance';
   }
 
   // --- Populate Config & Metadata ---
@@ -197,6 +452,7 @@
       $('#sidebar-session-text').textContent = 'Sign in needed';
     }
     $('#settings-save-status').textContent = 'Changes are written cleanly to your local .env file.';
+    updateGuideStatus();
   }
 
   function renderSourceFiles(files, repoMode) {
@@ -267,19 +523,24 @@
     try {
       const res = await window.pywebview.api.check_session();
       const ok = Boolean(res.authorized);
-      $('#auth-badge-dot').className = ok ? 'dot ok' : 'dot warn';
-      $('#auth-badge-label').textContent = ok
+      const label = ok
         ? (res.user?.handle || res.user?.name || 'Authorized')
         : (res.configured ? 'Login needed' : 'No API keys');
+      state.authStatus = { authorized: ok, configured: Boolean(res.configured), label };
+      $('#auth-badge-dot').className = ok ? 'dot ok' : 'dot warn';
+      $('#auth-badge-label').textContent = label;
       $('#auth-status-detail').textContent = res.reason || '';
 
       $('#sidebar-session-dot').className = ok ? 'dot ok' : 'dot warn';
       $('#sidebar-session-text').textContent = ok
         ? (res.user?.name || 'Signed in')
         : (res.configured ? 'Login needed' : 'Setup API keys');
+      updateGuideStatus();
     } catch {
+      state.authStatus = { authorized: false, configured: false, label: 'Check failed' };
       $('#auth-badge-dot').className = 'dot err';
       $('#auth-badge-label').textContent = 'Check failed';
+      updateGuideStatus();
     }
   }
 
@@ -420,12 +681,13 @@
     const plotW = w - padX - 12;
     const plotH = h - padY * 2;
     const maxVal = Math.max(4, ...samples, 1);
+    const sparkPalette = (THEME_MAP[state.theme] || THEME_MAP.midnight).spark;
 
     // Gridlines
-    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.strokeStyle = sparkPalette.grid;
     ctx.lineWidth = 1;
     ctx.font = '11px Consolas, monospace';
-    ctx.fillStyle = '#6b7280';
+    ctx.fillStyle = sparkPalette.text;
     for (let i = 0; i <= 2; i++) {
       const y = padY + (plotH * i) / 2;
       ctx.beginPath();
@@ -437,7 +699,7 @@
     }
 
     if (!samples.length) {
-      ctx.fillStyle = '#6b7280';
+      ctx.fillStyle = sparkPalette.text;
       ctx.font = '12px Segoe UI, sans-serif';
       ctx.fillText('Speed samples appear here once a download starts.', padX + 16, h / 2 + 4);
       return;
@@ -449,8 +711,8 @@
     }));
 
     const grad = ctx.createLinearGradient(0, padY, 0, padY + plotH);
-    grad.addColorStop(0, 'rgba(45, 212, 191, 0.28)');
-    grad.addColorStop(1, 'rgba(94, 106, 210, 0.02)');
+    grad.addColorStop(0, sparkPalette.fillTop);
+    grad.addColorStop(1, sparkPalette.fillBot);
 
     ctx.beginPath();
     ctx.moveTo(pts[0].x, padY + plotH);
@@ -462,7 +724,7 @@
 
     ctx.beginPath();
     pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-    ctx.strokeStyle = '#2dd4bf';
+    ctx.strokeStyle = sparkPalette.line;
     ctx.lineWidth = 2;
     ctx.stroke();
   }
@@ -558,6 +820,36 @@
   function bindEvents() {
     $$('.nav-item').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
     $$('.subtab').forEach((btn) => btn.addEventListener('click', () => switchSubtab(btn.dataset.subtab)));
+    $$('[data-theme-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => applyTheme(btn.dataset.themeBtn));
+    });
+    $$('[data-goto-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.gotoTab));
+    });
+    $$('[data-goto-account]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchTab('settings');
+        switchSubtab('account');
+        const idInp = $('#cfg-api-id');
+        if (idInp) {
+          setTimeout(() => {
+            idInp.focus();
+            idInp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 40);
+        }
+      });
+    });
+    $$('[data-goto-appearance]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchTab('settings');
+        switchSubtab('appearance');
+      });
+    });
+    $$('[data-copy-text]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        copyText(btn.dataset.copyText, btn.dataset.copyLabel || 'Copied to clipboard');
+      });
+    });
 
     $('#sidebar-session-card').addEventListener('click', () => {
       switchTab('settings');
@@ -701,6 +993,7 @@
       if (!hasApi()) return showToast('Desktop API unavailable in preview mode.', true);
       const res = await window.pywebview.api.save_config(collectConfigForm());
       if (res.ok) {
+        state.authStatus = null;
         populateConfig(res.config, res.meta);
         showToast('Settings saved to .env');
         refreshLibrary();
@@ -777,6 +1070,7 @@
       if (!hasApi()) return;
       const res = await window.pywebview.api.logout_session();
       if (!res.ok) return showToast(res.error || 'Sign out failed', true);
+      state.authStatus = null;
       showToast(res.message || 'Signed out.');
       verifySessionStatus();
     });
@@ -787,6 +1081,7 @@
         if (!hasApi()) return;
         const res = await window.pywebview.api.wipe_credentials();
         if (!res.ok) return showToast(res.error || 'Could not wipe credentials.', true);
+        state.authStatus = null;
         populateConfig(res.config, res.meta);
         showToast(res.message || 'All credentials wiped.');
         verifySessionStatus();
@@ -882,14 +1177,24 @@
     }
   }
 
+  let eventsBound = false;
+  let apiInitialized = false;
+
   async function init() {
-    bindEvents();
-    drawSparkline([]);
+    if (apiInitialized) return;
+    if (!eventsBound) {
+      renderThemeGallery();
+      applyTheme(getSavedLocalTheme(), { persist: false, silent: true });
+      bindEvents();
+      drawSparkline([]);
+      eventsBound = true;
+    }
 
     if (!hasApi()) {
       // Browser preview fallback
       $('#sidebar-session-text').textContent = 'UI preview mode';
       $('#sidebar-cryptg-chip').textContent = 'cryptg on';
+      updateGuideStatus();
       renderSourceFiles(
         [
           { id: 'engine_core', label: 'tg_downloader.py', role: 'Core Telethon CLI & reusable download engine', local_exists: false, github_url: `${GITHUB_REPO}/blob/main/tg_downloader.py` },
@@ -901,7 +1206,12 @@
       return;
     }
 
+    apiInitialized = true;
     const boot = await window.pywebview.api.get_bootstrap();
+    const backendTheme = boot.config?.SHELFLINE_THEME || boot.meta?.theme;
+    if (backendTheme && THEME_MAP[backendTheme]) {
+      applyTheme(backendTheme, { persist: false, silent: true });
+    }
     populateConfig(boot.config, boot.meta);
     renderSnapshot(boot.snapshot);
     refreshLibrary();
@@ -914,9 +1224,12 @@
   window.addEventListener('pywebviewready', init);
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
-      if (!hasApi()) setTimeout(init, 250);
+      if (hasApi()) init();
+      else setTimeout(init, 250);
     });
-  } else if (!hasApi()) {
+  } else if (hasApi()) {
+    init();
+  } else {
     setTimeout(init, 250);
   }
 })();
