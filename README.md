@@ -1,6 +1,13 @@
 # Shelfline (`tg-downloader-telethon`)
 
+[![Website](https://img.shields.io/badge/Website-shelfline--two.vercel.app-5E6AD2?style=flat-square&logo=vercel&logoColor=white)](https://shelfline-two.vercel.app/)
+[![GitHub Stars](https://img.shields.io/github/stars/codehashira23/tg-downloader-telethon?style=flat-square&color=FBBF24)](https://github.com/codehashira23/tg-downloader-telethon/stargazers)
+[![Latest Release](https://img.shields.io/github/v/release/codehashira23/tg-downloader-telethon?style=flat-square&color=2DD4BF&include_prereleases)](https://github.com/codehashira23/tg-downloader-telethon/releases/latest)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/codehashira23/tg-downloader-telethon/releases/latest)
+
 **Free, open-source offline study archiver for Windows 10/11** — built for students and self-learners who want to save, chronologically number, and resume lectures, PDFs, slides, and notes they have the right to keep.
+
+🌐 **Live Website:** [shelfline-two.vercel.app](https://shelfline-two.vercel.app/)
 
 > If Shelfline saves you hours of scrolling before exams, please give this repo a **Star** — it costs ₹0 and helps other students find it!
 
