@@ -77,6 +77,8 @@ def scan_library(output_dir: Path) -> Dict[str, Any]:
     for folder in entries:
         manifest_path = folder / "manifest.json"
         has_manifest = manifest_path.is_file()
+        index_path = folder / "index.html"
+        has_index = index_path.is_file()
         done_count = 0
         pending_count = 0
         manifest_total = 0
@@ -101,16 +103,19 @@ def scan_library(output_dir: Path) -> Dict[str, Any]:
         temp_count = 0
 
         try:
-            for item in folder.iterdir():
+            for item in folder.rglob("*"):
                 if not item.is_file():
                     continue
-                if item.name == "manifest.json":
+                low_name = item.name.lower()
+                if low_name in {"manifest.json", "index.html", ".shelfline_meta.json", ".shelfline_write_test"}:
                     try:
-                        latest_mtime = max(latest_mtime, item.stat().st_mtime)
+                        if low_name == "manifest.json":
+                            latest_mtime = max(latest_mtime, item.stat().st_mtime)
                     except OSError:
                         pass
                     continue
-                if item.name.endswith(".tmp"):
+                rel_parts = item.relative_to(folder).parts
+                if low_name.endswith(".tmp") or any(p.lower().endswith(".tmp.parts") for p in rel_parts):
                     temp_count += 1
                     continue
                 try:
@@ -141,6 +146,8 @@ def scan_library(output_dir: Path) -> Dict[str, Any]:
                 "path": str(folder),
                 "has_manifest": has_manifest,
                 "manifest_path": str(manifest_path) if has_manifest else "",
+                "has_index": has_index,
+                "index_path": str(index_path) if has_index else "",
                 "file_count": file_count,
                 "total_bytes": folder_bytes,
                 "size_label": human_size(folder_bytes),
@@ -165,13 +172,33 @@ def scan_library(output_dir: Path) -> Dict[str, Any]:
     }
 
 
-def read_manifest_preview(manifest_path: str, max_entries: int = 80) -> Dict[str, Any]:
+def read_manifest_preview(manifest_path: str, max_entries: int = 120) -> Dict[str, Any]:
     path = Path(manifest_path)
     if not path.is_file() or path.name != "manifest.json":
         raise FileNotFoundError("manifest.json not found.")
+    folder = path.parent
     raw = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+    meta_path = folder / ".shelfline_meta.json"
+    channel_target = ""
+    if meta_path.is_file():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(meta, dict):
+                channel_target = str(meta.get("channel_target") or meta.get("channel_id") or "")
+        except (OSError, json.JSONDecodeError):
+            pass
     if not isinstance(raw, dict):
-        return {"total": 0, "done": 0, "pending": 0, "entries": []}
+        return {
+            "path": str(path),
+            "folder": str(folder),
+            "has_index": (folder / "index.html").is_file(),
+            "channel_target": channel_target,
+            "total": 0,
+            "done": 0,
+            "pending": 0,
+            "entries": [],
+            "truncated": False,
+        }
     done = sum(1 for v in raw.values() if isinstance(v, dict) and v.get("status") == "done")
     total = len(raw)
     items = []
@@ -188,13 +215,151 @@ def read_manifest_preview(manifest_path: str, max_entries: int = 80) -> Dict[str
                 "status": str(rec.get("status", "unknown")),
                 "filename": str(rec.get("filename", "")),
                 "size_label": human_size(int(size_val)) if isinstance(size_val, (int, float)) else "—",
+                "topic": str(rec.get("topic", "")),
+                "date": str(rec.get("date", "")),
             }
         )
     return {
         "path": str(path),
+        "folder": str(folder),
+        "has_index": (folder / "index.html").is_file(),
+        "channel_target": channel_target,
         "total": total,
         "done": done,
         "pending": total - done,
         "entries": items,
         "truncated": total > max_entries,
+    }
+
+
+def verify_manifest(
+    manifest_path: str,
+    mark_issues_pending: bool = False,
+    max_entries: int = 300,
+) -> Dict[str, Any]:
+    """Verify every manifest.json entry against files on disk.
+
+    Detects missing files, zero-byte/empty files, size mismatches, and pending/failed items.
+    When `mark_issues_pending=True`, updates broken `done` records back to `pending`.
+    """
+    path = Path(manifest_path)
+    if not path.is_file() or path.name != "manifest.json":
+        raise FileNotFoundError("manifest.json not found.")
+
+    folder = path.parent
+    root_resolved = folder.resolve()
+    raw = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+    if not isinstance(raw, dict):
+        return {
+            "path": str(path),
+            "folder": str(folder),
+            "total": 0,
+            "ok_count": 0,
+            "missing_count": 0,
+            "incomplete_count": 0,
+            "pending_count": 0,
+            "issue_ids": [],
+            "entries": [],
+            "truncated": False,
+            "updated_manifest": False,
+        }
+
+    ok_count = 0
+    missing_count = 0
+    incomplete_count = 0
+    pending_count = 0
+    issue_ids: List[int] = []
+    entries: List[Dict[str, Any]] = []
+    changed = False
+
+    meta_path = folder / ".shelfline_meta.json"
+    channel_target = ""
+    if meta_path.is_file():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8", errors="replace"))
+            if isinstance(meta, dict):
+                channel_target = str(meta.get("channel_target") or meta.get("channel_id") or "")
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    for msg_id, rec in sorted(
+        raw.items(),
+        key=lambda kv: int(kv[0]) if str(kv[0]).isdigit() else 0,
+    ):
+        if not isinstance(rec, dict):
+            continue
+        status = str(rec.get("status", "pending")).lower()
+        filename = str(rec.get("filename", "")).strip()
+        expected_size = rec.get("size")
+        expected_int = int(expected_size) if isinstance(expected_size, (int, float)) and expected_size > 0 else None
+
+        disk_exists = False
+        disk_size = 0
+        safe_path = False
+        if filename:
+            try:
+                candidate = (folder / filename).resolve()
+                candidate.relative_to(root_resolved)
+                safe_path = True
+                if candidate.is_file():
+                    disk_exists = True
+                    disk_size = candidate.stat().st_size
+            except (OSError, ValueError):
+                safe_path = False
+
+        if status != "done":
+            disk_status = "pending"
+            pending_count += 1
+        elif not safe_path or not disk_exists:
+            disk_status = "missing"
+            missing_count += 1
+            if mark_issues_pending:
+                rec["status"] = "pending"
+                changed = True
+        elif disk_size == 0 or (expected_int is not None and disk_size != expected_int):
+            disk_status = "incomplete"
+            incomplete_count += 1
+            if mark_issues_pending:
+                rec["status"] = "pending"
+                changed = True
+        else:
+            disk_status = "ok"
+            ok_count += 1
+
+        if disk_status != "ok" and str(msg_id).isdigit():
+            issue_ids.append(int(msg_id))
+
+        if len(entries) < max_entries:
+            entries.append(
+                {
+                    "id": str(msg_id),
+                    "status": str(rec.get("status", "pending")),
+                    "disk_status": disk_status,
+                    "filename": filename,
+                    "size_label": human_size(expected_int) if expected_int is not None else "—",
+                    "disk_size_label": human_size(disk_size) if disk_exists else "—",
+                    "topic": str(rec.get("topic", "")),
+                    "date": str(rec.get("date", "")),
+                }
+            )
+
+    if changed:
+        path.write_text(json.dumps(raw, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    total = len(raw)
+    return {
+        "path": str(path),
+        "folder": str(folder),
+        "has_index": (folder / "index.html").is_file(),
+        "channel_target": channel_target,
+        "total": total,
+        "ok_count": ok_count,
+        "missing_count": missing_count,
+        "incomplete_count": incomplete_count,
+        "pending_count": pending_count,
+        "issues_count": len(issue_ids),
+        "issue_ids": issue_ids,
+        "entries": entries,
+        "truncated": total > max_entries,
+        "updated_manifest": changed,
     }

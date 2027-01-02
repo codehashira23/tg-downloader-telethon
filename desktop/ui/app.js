@@ -126,6 +126,23 @@
     pollTimer: null,
     toastTimer: null,
     dirty: false,
+    // Joined Channels Browser
+    joinedChannels: [],
+    joinedFilter: 'all',
+    joinedSelected: new Set(),
+    // Manifest Inspector
+    manifestPath: '',
+    manifestFolder: '',
+    manifestChannelName: '',
+    manifestChannelTarget: '',
+    manifestEntries: [],
+    manifestVerified: false,
+    manifestIssuesOnly: false,
+    // Naming Rules
+    lastFocusedTemplateInput: null,
+    namingPreviewTimer: null,
+    // Silent updater
+    pendingUpdate: null,
   };
 
   const $ = (sel) => document.querySelector(sel);
@@ -403,6 +420,35 @@
     $('#cfg-request-size').value = String(cfg.TG_REQUEST_SIZE_BYTES ?? 2097152);
     $('#cfg-merge-buf').value = cfg.TG_MERGE_BUFFER_MB ?? 16;
 
+    // Speed limit
+    const speedLim = Number(cfg.TG_MAX_SPEED_MBPS ?? 0);
+    const speedInp = $('#cfg-speed-limit');
+    if (speedInp) speedInp.value = String(speedLim);
+    syncQuickSpeedSelect(speedLim);
+
+    // Naming rules & templates
+    const folderPresetEl = $('#cfg-folder-preset');
+    const folderTplEl = $('#cfg-folder-template');
+    const fnPresetEl = $('#cfg-filename-preset');
+    const fnTplEl = $('#cfg-filename-template');
+    const groupTopicEl = $('#cfg-group-by-topic');
+    if (folderPresetEl) folderPresetEl.value = cfg.TG_FOLDER_TEMPLATE_PRESET || 'flat';
+    if (folderTplEl) folderTplEl.value = cfg.TG_FOLDER_TEMPLATE ?? '';
+    if (fnPresetEl) fnPresetEl.value = cfg.TG_FILENAME_TEMPLATE_PRESET || 'standard';
+    if (fnTplEl) fnTplEl.value = cfg.TG_FILENAME_TEMPLATE || '{index:010d} - {caption}';
+    if (groupTopicEl) groupTopicEl.checked = Boolean(cfg.TG_GROUP_BY_TOPIC);
+    refreshNamingPreview();
+
+    // System tray & notifications & update toggle
+    const minTrayEl = $('#cfg-minimize-tray');
+    if (minTrayEl) minTrayEl.checked = cfg.SHELFLINE_MINIMIZE_TO_TRAY !== false;
+    const notifyEl = $('#cfg-notify-complete');
+    if (notifyEl) notifyEl.checked = cfg.SHELFLINE_NOTIFY_ON_COMPLETE !== false;
+    const updToggleEl = $('#cfg-check-updates-launch');
+    if (updToggleEl) updToggleEl.checked = cfg.SHELFLINE_CHECK_UPDATES_ON_LAUNCH !== false;
+    const trayBtn = $('#btn-minimize-tray');
+    if (trayBtn) trayBtn.hidden = !Boolean(meta.tray_available);
+
     // Labels & status pills
     const verTag = $('#app-version-tag');
     if (verTag && meta.app_version) verTag.textContent = `v${meta.app_version} · Win`;
@@ -511,7 +557,250 @@
       TG_MAX_PARALLEL_PARTS: Number($('#cfg-parallel-parts').value || 4),
       TG_REQUEST_SIZE_BYTES: Number($('#cfg-request-size').value || 2097152),
       TG_MERGE_BUFFER_MB: Number($('#cfg-merge-buf').value || 16),
+      TG_MAX_SPEED_MBPS: Number($('#cfg-speed-limit')?.value || 0),
+      TG_FOLDER_TEMPLATE_PRESET: $('#cfg-folder-preset')?.value || 'flat',
+      TG_FOLDER_TEMPLATE: $('#cfg-folder-template')?.value || '',
+      TG_FILENAME_TEMPLATE_PRESET: $('#cfg-filename-preset')?.value || 'standard',
+      TG_FILENAME_TEMPLATE: $('#cfg-filename-template')?.value || '{index:010d} - {caption}',
+      TG_GROUP_BY_TOPIC: Boolean($('#cfg-group-by-topic')?.checked),
+      SHELFLINE_MINIMIZE_TO_TRAY: Boolean($('#cfg-minimize-tray')?.checked),
+      SHELFLINE_NOTIFY_ON_COMPLETE: Boolean($('#cfg-notify-complete')?.checked),
+      SHELFLINE_CHECK_UPDATES_ON_LAUNCH: Boolean($('#cfg-check-updates-launch')?.checked),
     };
+  }
+
+  function syncQuickSpeedSelect(mbps) {
+    const sel = $('#quick-speed-limit');
+    if (!sel) return;
+    const num = Number(mbps || 0);
+    const match = Array.from(sel.options).find((opt) => Number(opt.value) === num);
+    if (match) sel.value = match.value;
+    else {
+      // Show custom value option dynamically if user set e.g. 3.5 MB/s
+      const existingCustom = sel.querySelector('option[data-custom="1"]');
+      if (num > 0) {
+        if (existingCustom) {
+          existingCustom.value = String(num);
+          existingCustom.textContent = `${num} MB/s`;
+        } else {
+          const opt = document.createElement('option');
+          opt.value = String(num);
+          opt.textContent = `${num} MB/s`;
+          opt.dataset.custom = '1';
+          sel.appendChild(opt);
+        }
+        sel.value = String(num);
+      } else {
+        sel.value = '0';
+      }
+    }
+  }
+
+  // --- Naming Rules Live Preview ---
+
+  function refreshNamingPreview() {
+    clearTimeout(state.namingPreviewTimer);
+    state.namingPreviewTimer = setTimeout(async () => {
+      const listEl = $('#naming-preview-list');
+      const errEl = $('#naming-preview-error');
+      if (!listEl) return;
+      const folderTpl = $('#cfg-folder-template')?.value ?? '';
+      const fnTpl = $('#cfg-filename-template')?.value ?? '{index:010d} - {caption}';
+      const groupByTopic = Boolean($('#cfg-group-by-topic')?.checked);
+
+      if (hasApi() && typeof window.pywebview.api.preview_naming === 'function') {
+        const res = await window.pywebview.api.preview_naming(folderTpl, fnTpl, groupByTopic);
+        if (!res.ok) {
+          if (errEl) {
+            errEl.textContent = res.error || 'Invalid template.';
+            errEl.hidden = false;
+          }
+          return;
+        }
+        if (errEl) errEl.hidden = true;
+        listEl.textContent = (res.examples || []).join('\n');
+      } else {
+        if (errEl) errEl.hidden = true;
+        const folderPart = (groupByTopic && !folderTpl.includes('{topic}'))
+          ? (folderTpl ? `{topic}/${folderTpl}` : '{topic}')
+          : folderTpl;
+        const prefix = folderPart ? `${folderPart}/` : '';
+        listEl.textContent = `AI Engineering Course/${prefix}${fnTpl}.mp4`;
+      }
+    }, 120);
+  }
+
+  // --- Joined Channels Browser ---
+
+  function openJoinedModal() {
+    $('#joined-modal').hidden = false;
+    if (!state.joinedChannels.length) {
+      loadJoinedChannels();
+    } else {
+      renderJoinedChannels();
+    }
+  }
+
+  async function loadJoinedChannels() {
+    if (!hasApi()) {
+      $('#joined-list').innerHTML = '<div class="empty-cell">Desktop API unavailable in preview mode.</div>';
+      return;
+    }
+    const metaEl = $('#joined-modal-meta');
+    const refreshBtn = $('#btn-joined-refresh');
+    metaEl.textContent = 'Fetching public & private channels/groups from your account…';
+    if (refreshBtn) refreshBtn.disabled = true;
+    $('#joined-list').innerHTML = '<div class="empty-cell">Loading your joined channels and groups…</div>';
+    try {
+      const res = await window.pywebview.api.list_joined_channels();
+      if (!res.ok) {
+        metaEl.textContent = res.error || 'Could not load joined channels.';
+        $('#joined-list').innerHTML = `<div class="empty-cell">${esc(res.error || 'Sign in first in Settings → Account & API.')}</div>`;
+        return;
+      }
+      state.joinedChannels = res.channels || [];
+      const validTargets = new Set(state.joinedChannels.map((c) => c.target));
+      state.joinedSelected = new Set(
+        Array.from(state.joinedSelected).filter((t) => validTargets.has(t))
+      );
+      metaEl.textContent = `Found ${state.joinedChannels.length} channel(s) & group(s). Check items to archive without copying links.`;
+      renderJoinedChannels();
+    } finally {
+      if (refreshBtn) refreshBtn.disabled = false;
+    }
+  }
+
+  function getFilteredJoined() {
+    const q = ($('#joined-search-input')?.value || '').trim().toLowerCase();
+    const f = state.joinedFilter;
+    return state.joinedChannels.filter((c) => {
+      if (f === 'channel' && c.kind !== 'channel') return false;
+      if (f === 'group' && c.kind !== 'group' && c.kind !== 'supergroup') return false;
+      if (f === 'public' && c.is_private) return false;
+      if (f === 'private' && !c.is_private) return false;
+      if (f === 'forum' && !c.is_forum) return false;
+      if (q) {
+        const hay = `${c.title} ${c.username} ${c.id} ${c.kind}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function updateJoinedSelectedCount() {
+    const el = $('#joined-selected-count');
+    if (el) el.textContent = `${state.joinedSelected.size} selected`;
+  }
+
+  function renderJoinedChannels() {
+    const listEl = $('#joined-list');
+    const items = getFilteredJoined();
+    updateJoinedSelectedCount();
+    if (!items.length) {
+      listEl.innerHTML = '<div class="empty-cell">No joined channels or groups match your filter.</div>';
+      return;
+    }
+    listEl.innerHTML = items
+      .map((c) => {
+        const checked = state.joinedSelected.has(c.target);
+        const members = c.participants_count > 0 ? `${c.participants_count.toLocaleString()} members` : '';
+        return `
+          <label class="joined-row ${checked ? 'selected' : ''}" data-joined-target="${esc(c.target)}">
+            <input type="checkbox" ${checked ? 'checked' : ''} />
+            <div>
+              <div class="joined-title">${esc(c.title)}</div>
+              <div class="joined-sub mono">${esc(c.username || `ID: ${c.id}`)}${members ? ` · ${esc(members)}` : ''}</div>
+            </div>
+            <div class="joined-badges mono">
+              <span class="mini-tag">${esc(c.kind)}</span>
+              <span class="mini-tag ${c.is_private ? 'priv' : 'pub'}">${c.is_private ? 'private' : 'public'}</span>
+              ${c.is_forum ? '<span class="mini-tag forum">forum</span>' : ''}
+            </div>
+          </label>
+        `;
+      })
+      .join('');
+
+    listEl.querySelectorAll('.joined-row').forEach((row) => {
+      const cb = row.querySelector('input[type="checkbox"]');
+      const target = row.dataset.joinedTarget;
+      cb.addEventListener('change', () => {
+        if (cb.checked) state.joinedSelected.add(target);
+        else state.joinedSelected.delete(target);
+        row.classList.toggle('selected', cb.checked);
+        updateJoinedSelectedCount();
+      });
+    });
+  }
+
+  function appendSelectedToQueue({ startImmediately = false } = {}) {
+    const targets = Array.from(state.joinedSelected);
+    if (!targets.length) return showToast('Select at least one channel or group first.', true);
+    if (startImmediately && $('#btn-start').disabled) {
+      return showToast('A download is already running. Use "Add to Queue" or stop the current job first.', true);
+    }
+    const input = $('#channels-input');
+    if (startImmediately) {
+      input.value = targets.join('\n');
+    } else {
+      const existing = input.value
+        .replace(/,/g, '\n')
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const merged = Array.from(new Set([...existing, ...targets]));
+      input.value = merged.join('\n');
+    }
+    $('#joined-modal').hidden = true;
+    showToast(`Added ${targets.length} channel(s) to queue.`);
+    if (startImmediately) {
+      $('#btn-start').click();
+    }
+  }
+
+  // --- Silent Update Badge Helpers ---
+
+  function applyUpdateResultToUi(res) {
+    const navBadge = $('#nav-settings-badge');
+    const subBadge = $('#subtab-about-badge');
+    const installUpdBtn = $('#btn-install-update');
+    const updStatus = $('#update-status-text');
+
+    if (res && res.ok && res.update_available) {
+      state.pendingUpdate = res;
+      if (navBadge) {
+        navBadge.textContent = `v${res.latest_version}`;
+        navBadge.hidden = false;
+      }
+      if (subBadge) {
+        subBadge.textContent = `v${res.latest_version}`;
+        subBadge.hidden = false;
+      }
+      if (updStatus) {
+        const sizeTxt = res.asset_size_mb ? ` (${res.asset_size_mb} MB)` : '';
+        updStatus.textContent = `Update ready: v${res.latest_version}${sizeTxt} · SHA-256 ${res.expected_sha256 ? 'available' : 'pending'}`;
+      }
+      if (installUpdBtn && res.download_url) {
+        installUpdBtn.hidden = false;
+        installUpdBtn.textContent = `Install v${res.latest_version}`;
+      }
+    } else {
+      if (navBadge) navBadge.hidden = true;
+      if (subBadge) subBadge.hidden = true;
+    }
+  }
+
+  async function runSilentUpdateCheck() {
+    if (!hasApi()) return;
+    if (state.config?.SHELFLINE_CHECK_UPDATES_ON_LAUNCH === false) return;
+    try {
+      const res = await window.pywebview.api.check_for_updates(true);
+      if (res && res.ok) {
+        applyUpdateResultToUi(res);
+      }
+    } catch {
+      // Silent on launch — never bother user if offline or rate-limited
+    }
   }
 
   // --- Session & Auth ---
@@ -779,6 +1068,7 @@
             <div class="lib-breakdown mono">${esc(parts.join(' · ') || 'Empty')} · Updated ${esc(c.updated_at)}</div>
             <div class="lib-actions">
               <button class="btn btn-ghost sm-btn" data-open-folder="${esc(c.path)}" type="button">Open Folder</button>
+              <button class="btn btn-ghost sm-btn" data-study-index="${esc(c.path)}" type="button" title="Generate and open offline searchable index.html">Study Index</button>
               ${c.has_manifest ? `<button class="btn btn-ghost sm-btn" data-manifest="${esc(c.manifest_path)}" data-ch-name="${esc(c.name)}" type="button">Manifest</button>` : ''}
             </div>
           </div>
@@ -789,30 +1079,113 @@
     grid.querySelectorAll('[data-open-folder]').forEach((btn) => {
       btn.addEventListener('click', () => window.pywebview.api.open_folder(btn.dataset.openFolder));
     });
+    grid.querySelectorAll('[data-study-index]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const res = await window.pywebview.api.generate_channel_index(btn.dataset.studyIndex, true);
+        if (res.ok) showToast('Offline Study Index (index.html) opened.');
+        else showToast(res.error || 'Could not generate index.html', true);
+      });
+    });
     grid.querySelectorAll('[data-manifest]').forEach((btn) => {
       btn.addEventListener('click', () => openManifestModal(btn.dataset.manifest, btn.dataset.chName));
     });
   }
 
-  async function openManifestModal(manifestPath, channelName) {
-    const res = await window.pywebview.api.read_manifest(manifestPath);
-    if (!res.ok) return showToast(res.error || 'Could not read manifest.json', true);
-    $('#manifest-modal-title').textContent = `${channelName} — manifest.json`;
-    $('#manifest-modal-meta').textContent =
-      `${res.done}/${res.total} done · ${res.pending} pending${res.truncated ? ' (showing first 80)' : ''}`;
-    $('#manifest-modal-body').innerHTML = (res.entries || [])
-      .map(
-        (e) => `
+  function renderManifestRows() {
+    const entries = state.manifestEntries || [];
+    const filtered = state.manifestIssuesOnly
+      ? entries.filter((e) => (state.manifestVerified ? e.disk_status !== 'ok' : e.status !== 'done'))
+      : entries;
+    const diskCol = $('#manifest-disk-col');
+    if (diskCol) diskCol.hidden = !state.manifestVerified;
+    const colspan = state.manifestVerified ? 5 : 4;
+    $('#manifest-modal-body').innerHTML = filtered
+      .map((e) => {
+        const diskCell = state.manifestVerified
+          ? `<td><span class="status-tag ${esc(e.disk_status)}">${esc(e.disk_status === 'ok' ? 'OK' : e.disk_status)}</span></td>`
+          : '';
+        const sizeTxt = state.manifestVerified && e.disk_status === 'incomplete'
+          ? `${e.disk_size_label} / ${e.size_label}`
+          : e.size_label;
+        return `
         <tr>
           <td class="mono">${esc(e.id)}</td>
           <td><span class="status-tag ${esc(e.status)}">${esc(e.status)}</span></td>
-          <td class="primary mono" style="max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(e.filename)}</td>
-          <td class="mono">${esc(e.size_label)}</td>
-        </tr>
-      `
-      )
-      .join('') || '<tr><td colspan="4" class="empty-cell">Manifest is empty.</td></tr>';
+          ${diskCell}
+          <td class="primary mono" style="max-width:380px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(e.filename)}">${esc(e.filename)}</td>
+          <td class="mono">${esc(sizeTxt)}</td>
+        </tr>`;
+      })
+      .join('') || `<tr><td colspan="${colspan}" class="empty-cell">${state.manifestIssuesOnly ? 'No missing or pending items found!' : 'Manifest is empty.'}</td></tr>`;
+  }
+
+  async function openManifestModal(manifestPath, channelName) {
+    const res = await window.pywebview.api.read_manifest(manifestPath);
+    if (!res.ok) return showToast(res.error || 'Could not read manifest.json', true);
+    state.manifestPath = manifestPath;
+    state.manifestFolder = res.folder || '';
+    state.manifestChannelName = channelName;
+    state.manifestChannelTarget = res.channel_target || '';
+    state.manifestEntries = res.entries || [];
+    state.manifestVerified = false;
+    state.manifestIssuesOnly = false;
+    $('#btn-manifest-filter-all').classList.add('active');
+    $('#btn-manifest-filter-issues').classList.remove('active');
+    const retryBtn = $('#btn-manifest-retry');
+    if (retryBtn) retryBtn.textContent = 'Retry Missing / Failed';
+    const hasMetaTarget = Boolean(res.channel_target);
+    $('#manifest-retry-channel-row').hidden = hasMetaTarget;
+    $('#manifest-retry-channel-input').value = res.channel_target || channelName || '';
+    $('#manifest-modal-title').textContent = `${channelName} — manifest.json`;
+    $('#manifest-modal-meta').textContent =
+      `${res.done}/${res.total} done · ${res.pending} pending${res.truncated ? ` (showing first ${state.manifestEntries.length})` : ''}`;
+    renderManifestRows();
     $('#manifest-modal').hidden = false;
+  }
+
+  async function runManifestVerify() {
+    if (!state.manifestPath || !hasApi()) return;
+    const btn = $('#btn-manifest-verify');
+    btn.disabled = true;
+    btn.textContent = 'Verifying…';
+    try {
+      const res = await window.pywebview.api.verify_manifest(state.manifestPath, false);
+      if (!res.ok) return showToast(res.error || 'Verification failed', true);
+      state.manifestEntries = res.entries || [];
+      state.manifestVerified = true;
+      if (res.channel_target) state.manifestChannelTarget = res.channel_target;
+      const issues = Number(res.issues_count || 0);
+      $('#manifest-modal-meta').textContent =
+        `Verified: ${res.ok_count} OK · ${res.missing_count} missing · ${res.incomplete_count} incomplete · ${res.pending_count} pending${res.truncated ? ` (showing first ${state.manifestEntries.length})` : ''}`;
+      const retryBtn = $('#btn-manifest-retry');
+      if (retryBtn) retryBtn.textContent = issues > 0 ? `Retry Missing / Failed (${issues})` : 'Retry Missing / Failed';
+      renderManifestRows();
+      showToast(issues > 0 ? `Found ${issues} missing, incomplete, or pending item(s).` : 'All files verified OK on disk!');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Verify Files on Disk';
+    }
+  }
+
+  async function runManifestRetry(channelOverride = '') {
+    if (!state.manifestPath || !hasApi()) return;
+    const rowEl = $('#manifest-retry-channel-row');
+    const typedTarget = rowEl && !rowEl.hidden ? ($('#manifest-retry-channel-input')?.value || '').trim() : '';
+    const target = channelOverride || typedTarget || state.manifestChannelTarget || '';
+    const res = await window.pywebview.api.retry_manifest_items(state.manifestPath, target);
+    if (!res.ok) {
+      if (res.error && /find joined channel|not found|resolve/i.test(res.error)) {
+        $('#manifest-retry-channel-row').hidden = false;
+      }
+      return showToast(res.error || 'Could not start retry.', true);
+    }
+    if (res.nothing_to_retry) {
+      return showToast(res.message || 'Nothing to retry — all files are complete!');
+    }
+    $('#manifest-modal').hidden = true;
+    switchTab('download');
+    showToast(res.message || 'Retrying missing/failed items…');
+    pollNow();
   }
 
   // --- Event Binding ---
@@ -921,12 +1294,206 @@
       pollNow();
     });
 
+    // Joined Channels Browser
+    const browseJoinedBtn = $('#btn-browse-joined');
+    if (browseJoinedBtn) browseJoinedBtn.addEventListener('click', openJoinedModal);
+    const closeJoinedBtn = $('#btn-close-joined');
+    if (closeJoinedBtn) closeJoinedBtn.addEventListener('click', () => ($('#joined-modal').hidden = true));
+    const joinedModal = $('#joined-modal');
+    if (joinedModal) {
+      joinedModal.addEventListener('click', (e) => {
+        if (e.target === joinedModal) joinedModal.hidden = true;
+      });
+    }
+    const joinedRefreshBtn = $('#btn-joined-refresh');
+    if (joinedRefreshBtn) joinedRefreshBtn.addEventListener('click', loadJoinedChannels);
+    const joinedSearch = $('#joined-search-input');
+    if (joinedSearch) joinedSearch.addEventListener('input', renderJoinedChannels);
+    $$('[data-joined-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.joinedFilter = btn.dataset.joinedFilter;
+        $$('[data-joined-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderJoinedChannels();
+      });
+    });
+    const selVisBtn = $('#btn-joined-select-visible');
+    if (selVisBtn) {
+      selVisBtn.addEventListener('click', () => {
+        getFilteredJoined().forEach((c) => state.joinedSelected.add(c.target));
+        renderJoinedChannels();
+      });
+    }
+    const clearSelBtn = $('#btn-joined-clear');
+    if (clearSelBtn) {
+      clearSelBtn.addEventListener('click', () => {
+        state.joinedSelected.clear();
+        renderJoinedChannels();
+      });
+    }
+    const addQueueBtn = $('#btn-joined-add-queue');
+    if (addQueueBtn) addQueueBtn.addEventListener('click', () => appendSelectedToQueue({ startImmediately: false }));
+    const archiveSelBtn = $('#btn-joined-archive-now');
+    if (archiveSelBtn) archiveSelBtn.addEventListener('click', () => appendSelectedToQueue({ startImmediately: true }));
+
+    // Tray minimize button
+    const minTrayBtn = $('#btn-minimize-tray');
+    if (minTrayBtn) {
+      minTrayBtn.addEventListener('click', async () => {
+        if (!hasApi()) return;
+        const res = await window.pywebview.api.minimize_to_tray();
+        if (!res.ok) showToast(res.error || 'System tray unavailable.', true);
+      });
+    }
+
+    // Quick speed limit dropdown on Download tab
+    const quickSpeed = $('#quick-speed-limit');
+    if (quickSpeed) {
+      quickSpeed.addEventListener('change', async () => {
+        const val = Number(quickSpeed.value || 0);
+        const cfgSpeed = $('#cfg-speed-limit');
+        if (cfgSpeed) cfgSpeed.value = String(val);
+        if (!hasApi()) return;
+        const res = await window.pywebview.api.set_speed_limit(val);
+        if (res.ok) showToast(val > 0 ? `Speed capped at ${val} MB/s.` : 'Speed limit removed (unlimited).');
+      });
+    }
+
+    // Speed limit quick chips in Settings -> Speed
+    $$('[data-set-speed]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = Number(btn.dataset.setSpeed || 0);
+        $('#cfg-speed-limit').value = String(val);
+        markDirty();
+      });
+    });
+
+    // Naming rules & template controls
+    const folderPresetEl = $('#cfg-folder-preset');
+    const folderTplEl = $('#cfg-folder-template');
+    const fnPresetEl = $('#cfg-filename-preset');
+    const fnTplEl = $('#cfg-filename-template');
+    const groupTopicEl = $('#cfg-group-by-topic');
+    const FOLDER_PRESETS = {
+      flat: '',
+      month: '{year}-{month}',
+      year_month: '{year}/{month}',
+      topic: '{topic}',
+      topic_month: '{topic}/{year}-{month}',
+    };
+    const FN_PRESETS = {
+      standard: '{index:010d} - {caption}',
+      short_index: '{index:03d}_{caption}',
+      index_filename: '{index:03d}_{filename}',
+      date_index: '{date}_{index:03d}_{caption}',
+      date_filename: '{date}_{filename}',
+      caption_only: '{caption}',
+      filename_only: '{filename}',
+    };
+    if (folderPresetEl && folderTplEl) {
+      folderPresetEl.addEventListener('change', () => {
+        if (folderPresetEl.value in FOLDER_PRESETS) {
+          folderTplEl.value = FOLDER_PRESETS[folderPresetEl.value];
+        }
+        refreshNamingPreview();
+      });
+      folderTplEl.addEventListener('focus', () => (state.lastFocusedTemplateInput = folderTplEl));
+      folderTplEl.addEventListener('input', () => {
+        const val = folderTplEl.value.trim().replace(/\\/g, '/').replace(/^\/|\/$/g, '');
+        const match = Object.entries(FOLDER_PRESETS).find(([, tpl]) => tpl === val);
+        folderPresetEl.value = match ? match[0] : 'custom';
+        refreshNamingPreview();
+      });
+    }
+    if (fnPresetEl && fnTplEl) {
+      fnPresetEl.addEventListener('change', () => {
+        if (fnPresetEl.value in FN_PRESETS) {
+          fnTplEl.value = FN_PRESETS[fnPresetEl.value];
+        }
+        refreshNamingPreview();
+      });
+      fnTplEl.addEventListener('focus', () => (state.lastFocusedTemplateInput = fnTplEl));
+      fnTplEl.addEventListener('input', () => {
+        const val = fnTplEl.value.trim();
+        const match = Object.entries(FN_PRESETS).find(([, tpl]) => tpl === val);
+        fnPresetEl.value = match ? match[0] : 'custom';
+        refreshNamingPreview();
+      });
+    }
+    if (groupTopicEl) {
+      groupTopicEl.addEventListener('change', refreshNamingPreview);
+    }
+    $$('[data-insert-token]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const target = state.lastFocusedTemplateInput || fnTplEl;
+        if (!target) return;
+        const tok = chip.dataset.insertToken;
+        const start = target.selectionStart ?? target.value.length;
+        const end = target.selectionEnd ?? target.value.length;
+        target.value = target.value.slice(0, start) + tok + target.value.slice(end);
+        target.focus();
+        target.setSelectionRange(start + tok.length, start + tok.length);
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    });
+    const resetNamingBtn = $('#btn-reset-naming');
+    if (resetNamingBtn) {
+      resetNamingBtn.addEventListener('click', () => {
+        if (folderPresetEl) folderPresetEl.value = 'flat';
+        if (folderTplEl) folderTplEl.value = '';
+        if (fnPresetEl) fnPresetEl.value = 'standard';
+        if (fnTplEl) fnTplEl.value = '{index:010d} - {caption}';
+        if (groupTopicEl) groupTopicEl.checked = false;
+        markDirty();
+        refreshNamingPreview();
+        showToast('Naming rules reset to defaults (click Save Settings to apply).');
+      });
+    }
+
+    // Instant toggle for silent update check on launch
+    const updToggle = $('#cfg-check-updates-launch');
+    if (updToggle) {
+      updToggle.addEventListener('change', async () => {
+        if (!hasApi()) return;
+        const res = await window.pywebview.api.set_preference(
+          'SHELFLINE_CHECK_UPDATES_ON_LAUNCH',
+          updToggle.checked
+        );
+        if (res.ok) {
+          state.config.SHELFLINE_CHECK_UPDATES_ON_LAUNCH = updToggle.checked;
+          showToast(updToggle.checked ? 'Will check for updates silently on launch.' : 'Launch update checks disabled.');
+        }
+      });
+    }
+
     // Library
     $('#btn-lib-refresh').addEventListener('click', refreshLibrary);
     $('#lib-search-input').addEventListener('input', renderLibraryCards);
     $('#btn-close-manifest').addEventListener('click', () => ($('#manifest-modal').hidden = true));
     $('#manifest-modal').addEventListener('click', (e) => {
       if (e.target === $('#manifest-modal')) $('#manifest-modal').hidden = true;
+    });
+    $('#btn-manifest-verify').addEventListener('click', runManifestVerify);
+    $('#btn-manifest-retry').addEventListener('click', () => runManifestRetry());
+    $('#btn-manifest-retry-confirm').addEventListener('click', () => {
+      runManifestRetry($('#manifest-retry-channel-input').value.trim());
+    });
+    $('#btn-manifest-open-index').addEventListener('click', async () => {
+      if (!state.manifestFolder || !hasApi()) return;
+      const res = await window.pywebview.api.generate_channel_index(state.manifestFolder, true);
+      if (res.ok) showToast('Offline Study Index opened in browser.');
+      else showToast(res.error || 'Could not generate index.html', true);
+    });
+    $('#btn-manifest-filter-all').addEventListener('click', () => {
+      state.manifestIssuesOnly = false;
+      $('#btn-manifest-filter-all').classList.add('active');
+      $('#btn-manifest-filter-issues').classList.remove('active');
+      renderManifestRows();
+    });
+    $('#btn-manifest-filter-issues').addEventListener('click', () => {
+      state.manifestIssuesOnly = true;
+      $('#btn-manifest-filter-issues').classList.add('active');
+      $('#btn-manifest-filter-all').classList.remove('active');
+      renderManifestRows();
     });
 
     // Activity logs
@@ -960,15 +1527,22 @@
       $('#btn-toggle-hash').textContent = showing ? 'Show' : 'Hide';
     });
 
-    $('#btn-browse-dir').addEventListener('click', async () => {
+    const browseBtn = $('#btn-browse-dir');
+    browseBtn.addEventListener('click', async () => {
       if (!hasApi()) return showToast('Desktop API unavailable in preview mode.', true);
-      const res = await window.pywebview.api.browse_output_dir();
-      if (res.ok && res.path) {
-        $('#cfg-output-dir').value = res.path;
-        markDirty();
-        showToast('Folder selected — click Save Settings to apply.');
-      } else if (!res.cancelled && res.error) {
-        showToast(res.error, true);
+      if (browseBtn.disabled) return;
+      browseBtn.disabled = true;
+      try {
+        const res = await window.pywebview.api.browse_output_dir();
+        if (res.ok && res.path) {
+          $('#cfg-output-dir').value = res.path;
+          markDirty();
+          showToast('Folder selected — click Save Settings to apply.');
+        } else if (!res.cancelled && res.error) {
+          showToast(res.error, true);
+        }
+      } finally {
+        browseBtn.disabled = false;
       }
     });
 
@@ -1012,9 +1586,9 @@
       }
     });
 
-    // Track unsaved edits
+    // Track unsaved edits (exclude auth inputs and auto-saved toggles)
     $$('#view-settings input, #view-settings select').forEach((el) => {
-      if (el.id.startsWith('auth-')) return;
+      if (el.id.startsWith('auth-') || el.id === 'cfg-check-updates-launch') return;
       el.addEventListener('input', markDirty);
       el.addEventListener('change', markDirty);
     });
@@ -1089,7 +1663,6 @@
     }
 
     // In-app updater
-    let pendingUpdate = null;
     const checkUpdBtn = $('#btn-check-updates');
     const installUpdBtn = $('#btn-install-update');
     const updStatus = $('#update-status-text');
@@ -1100,20 +1673,17 @@
         checkUpdBtn.textContent = 'Checking…';
         updStatus.textContent = 'Contacting GitHub Releases…';
         installUpdBtn.hidden = true;
-        pendingUpdate = null;
+        state.pendingUpdate = null;
         try {
-          const res = await window.pywebview.api.check_for_updates();
+          const res = await window.pywebview.api.check_for_updates(false);
           if (!res.ok) {
             updStatus.textContent = res.error || 'Update check failed.';
             showToast(res.error || 'Could not check for updates.', true);
           } else if (res.update_available && res.download_url) {
-            pendingUpdate = res;
-            const sizeTxt = res.asset_size_mb ? ` (${res.asset_size_mb} MB)` : '';
-            updStatus.textContent = `Update ready: v${res.latest_version}${sizeTxt} · SHA-256 ${res.expected_sha256 ? 'available' : 'pending'}`;
-            installUpdBtn.hidden = false;
-            installUpdBtn.textContent = `Install v${res.latest_version}`;
+            applyUpdateResultToUi(res);
             showToast(`Shelfline v${res.latest_version} is available!`);
           } else {
+            applyUpdateResultToUi(res);
             updStatus.textContent = res.message || 'You are up to date.';
             showToast(res.message || 'You are up to date.');
           }
@@ -1124,17 +1694,18 @@
       });
 
       installUpdBtn.addEventListener('click', async () => {
-        if (!pendingUpdate || !hasApi()) return;
+        const pending = state.pendingUpdate;
+        if (!pending || !hasApi()) return;
         installUpdBtn.disabled = true;
         installUpdBtn.textContent = 'Downloading & verifying…';
-        updStatus.textContent = `Downloading v${pendingUpdate.latest_version} from GitHub Releases…`;
+        updStatus.textContent = `Downloading v${pending.latest_version} from GitHub Releases…`;
         const res = await window.pywebview.api.install_update(
-          pendingUpdate.download_url,
-          pendingUpdate.expected_sha256 || ''
+          pending.download_url,
+          pending.expected_sha256 || ''
         );
         if (!res.ok) {
           installUpdBtn.disabled = false;
-          installUpdBtn.textContent = `Install v${pendingUpdate.latest_version}`;
+          installUpdBtn.textContent = `Install v${pending.latest_version}`;
           updStatus.textContent = res.error || 'Update failed.';
           showToast(res.error || 'Update failed.', true);
         } else {
@@ -1145,8 +1716,9 @@
     }
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !$('#manifest-modal').hidden) {
-        $('#manifest-modal').hidden = true;
+      if (e.key === 'Escape') {
+        if (!$('#manifest-modal').hidden) $('#manifest-modal').hidden = true;
+        if ($('#joined-modal') && !$('#joined-modal').hidden) $('#joined-modal').hidden = true;
       }
     });
   }
@@ -1214,8 +1786,12 @@
     }
     populateConfig(boot.config, boot.meta);
     renderSnapshot(boot.snapshot);
+    if (boot.cached_update) {
+      applyUpdateResultToUi(boot.cached_update);
+    }
     refreshLibrary();
     verifySessionStatus();
+    setTimeout(runSilentUpdateCheck, 2200);
 
     const active = ['connecting', 'scanning', 'downloading', 'paused', 'stopping'].includes(boot.snapshot?.status);
     schedulePoll(active);

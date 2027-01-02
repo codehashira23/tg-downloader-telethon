@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from backend import secure_store
+from backend import naming, secure_store
 
 GITHUB_REPO_URL = "https://github.com/codehashira23/tg-downloader-telethon"
 GITHUB_BLOB_BASE = f"{GITHUB_REPO_URL}/blob/main"
@@ -135,6 +135,15 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "TG_PART_SIZE_MB": 8,
     "TG_MAX_PARALLEL_PARTS": 4,
     "TG_MERGE_BUFFER_MB": 16,
+    "TG_MAX_SPEED_MBPS": 0.0,
+    "TG_FOLDER_TEMPLATE_PRESET": naming.DEFAULT_FOLDER_PRESET,
+    "TG_FOLDER_TEMPLATE": naming.DEFAULT_FOLDER_TEMPLATE,
+    "TG_FILENAME_TEMPLATE_PRESET": naming.DEFAULT_FILENAME_PRESET,
+    "TG_FILENAME_TEMPLATE": naming.DEFAULT_FILENAME_TEMPLATE,
+    "TG_GROUP_BY_TOPIC": False,
+    "SHELFLINE_MINIMIZE_TO_TRAY": True,
+    "SHELFLINE_NOTIFY_ON_COMPLETE": True,
+    "SHELFLINE_CHECK_UPDATES_ON_LAUNCH": True,
     "SHELFLINE_THEME": DEFAULT_THEME,
 }
 
@@ -293,6 +302,28 @@ class ConfigStore:
         cfg["TG_PART_SIZE_MB"] = _parse_int(raw.get("TG_PART_SIZE_MB"), 8, 1, 64)
         cfg["TG_MAX_PARALLEL_PARTS"] = _parse_int(raw.get("TG_MAX_PARALLEL_PARTS"), 4, 1, 12)
         cfg["TG_MERGE_BUFFER_MB"] = _parse_int(raw.get("TG_MERGE_BUFFER_MB"), 16, 1, 128)
+        cfg["TG_MAX_SPEED_MBPS"] = round(_parse_float(raw.get("TG_MAX_SPEED_MBPS"), 0.0, 0.0, 500.0), 2)
+        folder_tpl_raw = raw.get("TG_FOLDER_TEMPLATE", naming.DEFAULT_FOLDER_TEMPLATE)
+        filename_tpl_raw = raw.get("TG_FILENAME_TEMPLATE", naming.DEFAULT_FILENAME_TEMPLATE) or naming.DEFAULT_FILENAME_TEMPLATE
+        try:
+            folder_tpl = naming.validate_template(folder_tpl_raw, allow_slashes=True, fallback=naming.DEFAULT_FOLDER_TEMPLATE)
+        except ValueError:
+            folder_tpl = naming.DEFAULT_FOLDER_TEMPLATE
+        try:
+            filename_tpl = (
+                naming.validate_template(filename_tpl_raw, allow_slashes=False, fallback=naming.DEFAULT_FILENAME_TEMPLATE)
+                or naming.DEFAULT_FILENAME_TEMPLATE
+            )
+        except ValueError:
+            filename_tpl = naming.DEFAULT_FILENAME_TEMPLATE
+        cfg["TG_FOLDER_TEMPLATE"] = folder_tpl
+        cfg["TG_FOLDER_TEMPLATE_PRESET"] = naming.detect_folder_preset(folder_tpl)
+        cfg["TG_FILENAME_TEMPLATE"] = filename_tpl
+        cfg["TG_FILENAME_TEMPLATE_PRESET"] = naming.detect_filename_preset(filename_tpl)
+        cfg["TG_GROUP_BY_TOPIC"] = _parse_bool(raw.get("TG_GROUP_BY_TOPIC"), False)
+        cfg["SHELFLINE_MINIMIZE_TO_TRAY"] = _parse_bool(raw.get("SHELFLINE_MINIMIZE_TO_TRAY"), True)
+        cfg["SHELFLINE_NOTIFY_ON_COMPLETE"] = _parse_bool(raw.get("SHELFLINE_NOTIFY_ON_COMPLETE"), True)
+        cfg["SHELFLINE_CHECK_UPDATES_ON_LAUNCH"] = _parse_bool(raw.get("SHELFLINE_CHECK_UPDATES_ON_LAUNCH"), True)
         cfg["SHELFLINE_THEME"] = _parse_theme(raw.get("SHELFLINE_THEME"), DEFAULT_THEME)
         return cfg
 
@@ -368,6 +399,48 @@ class ConfigStore:
         if "TG_MERGE_BUFFER_MB" in updates:
             merged["TG_MERGE_BUFFER_MB"] = _parse_int(
                 updates["TG_MERGE_BUFFER_MB"], current["TG_MERGE_BUFFER_MB"], 1, 128
+            )
+        if "TG_MAX_SPEED_MBPS" in updates:
+            merged["TG_MAX_SPEED_MBPS"] = round(
+                _parse_float(updates["TG_MAX_SPEED_MBPS"], current["TG_MAX_SPEED_MBPS"], 0.0, 500.0), 2
+            )
+        if "TG_FOLDER_TEMPLATE_PRESET" in updates and "TG_FOLDER_TEMPLATE" not in updates:
+            pid = str(updates["TG_FOLDER_TEMPLATE_PRESET"]).strip().lower()
+            if pid in naming.FOLDER_TEMPLATE_PRESETS:
+                merged["TG_FOLDER_TEMPLATE_PRESET"] = pid
+                merged["TG_FOLDER_TEMPLATE"] = naming.FOLDER_TEMPLATE_PRESETS[pid]["template"]
+        if "TG_FOLDER_TEMPLATE" in updates:
+            validated_folder = naming.validate_template(
+                updates["TG_FOLDER_TEMPLATE"], allow_slashes=True, fallback=""
+            )
+            merged["TG_FOLDER_TEMPLATE"] = validated_folder
+            merged["TG_FOLDER_TEMPLATE_PRESET"] = naming.detect_folder_preset(validated_folder)
+        if "TG_FILENAME_TEMPLATE_PRESET" in updates and "TG_FILENAME_TEMPLATE" not in updates:
+            pid = str(updates["TG_FILENAME_TEMPLATE_PRESET"]).strip().lower()
+            if pid in naming.FILENAME_TEMPLATE_PRESETS:
+                merged["TG_FILENAME_TEMPLATE_PRESET"] = pid
+                merged["TG_FILENAME_TEMPLATE"] = naming.FILENAME_TEMPLATE_PRESETS[pid]["template"]
+        if "TG_FILENAME_TEMPLATE" in updates:
+            validated_fn = naming.validate_template(
+                updates["TG_FILENAME_TEMPLATE"],
+                allow_slashes=False,
+                fallback=naming.DEFAULT_FILENAME_TEMPLATE,
+            ) or naming.DEFAULT_FILENAME_TEMPLATE
+            merged["TG_FILENAME_TEMPLATE"] = validated_fn
+            merged["TG_FILENAME_TEMPLATE_PRESET"] = naming.detect_filename_preset(validated_fn)
+        if "TG_GROUP_BY_TOPIC" in updates:
+            merged["TG_GROUP_BY_TOPIC"] = _parse_bool(updates["TG_GROUP_BY_TOPIC"], current["TG_GROUP_BY_TOPIC"])
+        if "SHELFLINE_MINIMIZE_TO_TRAY" in updates:
+            merged["SHELFLINE_MINIMIZE_TO_TRAY"] = _parse_bool(
+                updates["SHELFLINE_MINIMIZE_TO_TRAY"], current["SHELFLINE_MINIMIZE_TO_TRAY"]
+            )
+        if "SHELFLINE_NOTIFY_ON_COMPLETE" in updates:
+            merged["SHELFLINE_NOTIFY_ON_COMPLETE"] = _parse_bool(
+                updates["SHELFLINE_NOTIFY_ON_COMPLETE"], current["SHELFLINE_NOTIFY_ON_COMPLETE"]
+            )
+        if "SHELFLINE_CHECK_UPDATES_ON_LAUNCH" in updates:
+            merged["SHELFLINE_CHECK_UPDATES_ON_LAUNCH"] = _parse_bool(
+                updates["SHELFLINE_CHECK_UPDATES_ON_LAUNCH"], current["SHELFLINE_CHECK_UPDATES_ON_LAUNCH"]
             )
         if "SHELFLINE_THEME" in updates:
             theme_val = str(updates["SHELFLINE_THEME"]).strip().lower()
@@ -555,6 +628,7 @@ class ConfigStore:
             "cryptg_available": has_cryptg(),
             "active_preset": self.detect_active_preset(cfg),
             "presets": SPEED_PRESETS,
+            "naming_catalog": naming.get_naming_catalog(),
             "theme": cfg.get("SHELFLINE_THEME", DEFAULT_THEME),
             "available_themes": list(AVAILABLE_THEMES),
             "python_version": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",

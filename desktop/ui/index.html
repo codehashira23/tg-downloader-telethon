@@ -63,6 +63,7 @@
         <button class="nav-item" data-tab="settings" role="tab" aria-selected="false" id="tab-btn-settings">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span>Settings</span>
+          <span class="nav-pill teal mono" id="nav-settings-badge" hidden>Update</span>
         </button>
       </nav>
 
@@ -121,6 +122,10 @@
             <span class="dot idle" id="global-status-dot"></span>
             <span id="global-status-label">Idle</span>
           </span>
+          <button class="btn btn-ghost" id="btn-minimize-tray" type="button" title="Minimize to Windows system tray" hidden>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            <span>Tray</span>
+          </button>
           <button class="btn btn-ghost" id="btn-open-downloads" type="button" title="Open downloads folder in Explorer">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
             <span>Open folder</span>
@@ -140,9 +145,15 @@
           <div class="panel-header">
             <div>
               <h2>Queue channels</h2>
-              <p class="hint">Paste one or more public links, <code>@usernames</code>, or private invite links (one per line). Completed files are skipped automatically via <code>manifest.json</code>.</p>
+              <p class="hint">Paste one or more public links, <code>@usernames</code>, or private invite links — or pick from your joined channels. Completed files are skipped automatically via <code>manifest.json</code>.</p>
             </div>
-            <span class="chip mono" id="dl-preset-summary">Multipart · 2×4</span>
+            <div class="action-buttons">
+              <button class="btn btn-ghost" id="btn-browse-joined" type="button" title="Browse public & private channels/groups you belong to">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <span>Browse Joined</span>
+              </button>
+              <span class="chip mono" id="dl-preset-summary">Multipart · 2×4</span>
+            </div>
           </div>
 
           <textarea
@@ -162,6 +173,17 @@
               <label class="inline-field">
                 <span>To ID</span>
                 <input id="to-id-input" class="input mono sm" type="number" min="1" placeholder="Latest" />
+              </label>
+              <label class="inline-field" title="Cap download bandwidth so calls and browsing stay smooth">
+                <span>Speed cap</span>
+                <select id="quick-speed-limit" class="input mono sm-select">
+                  <option value="0">Unlimited</option>
+                  <option value="1">1 MB/s</option>
+                  <option value="2">2 MB/s</option>
+                  <option value="5">5 MB/s</option>
+                  <option value="10">10 MB/s</option>
+                  <option value="25">25 MB/s</option>
+                </select>
               </label>
             </div>
 
@@ -547,7 +569,7 @@ TG_API_HASH=your_32_character_api_hash_here</code>
           <button class="subtab" data-subtab="storage" role="tab" aria-selected="false">Downloads &amp; Storage</button>
           <button class="subtab" data-subtab="speed" role="tab" aria-selected="false">Speed &amp; Performance</button>
           <button class="subtab" data-subtab="appearance" role="tab" aria-selected="false">Appearance</button>
-          <button class="subtab" data-subtab="about" role="tab" aria-selected="false">About &amp; Source</button>
+          <button class="subtab" data-subtab="about" role="tab" aria-selected="false">About &amp; Source <span class="nav-pill teal mono inline-pill" id="subtab-about-badge" hidden>New</span></button>
         </div>
 
         <!-- Settings Sub-tab 1: Account & API -->
@@ -688,6 +710,113 @@ TG_API_HASH=your_32_character_api_hash_here</code>
             </div>
           </div>
 
+          <div class="panel">
+            <div class="panel-header compact">
+              <div>
+                <h3>Naming Rules &amp; Download Templates</h3>
+                <p class="hint">Choose a standard preset or customize folder and filename formatting. Default keeps Shelfline's flat chronological layout.</p>
+              </div>
+              <button class="btn btn-ghost sm-btn" id="btn-reset-naming" type="button">Use defaults</button>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">Folder structure preset <code class="key-hint">TG_FOLDER_TEMPLATE</code></span>
+                <select id="cfg-folder-preset" class="input mono">
+                  <option value="flat">Flat — all files in channel folder (Default)</option>
+                  <option value="month">By Month — YYYY-MM</option>
+                  <option value="year_month">Year / Month — YYYY/MM</option>
+                  <option value="topic">By Telegram Forum Topic</option>
+                  <option value="topic_month">Forum Topic / YYYY-MM</option>
+                  <option value="custom">Custom template…</option>
+                </select>
+                <span class="field-help">Leave blank for flat layout inside each channel folder.</span>
+              </label>
+
+              <label class="field">
+                <span class="field-label">Folder template pattern</span>
+                <input id="cfg-folder-template" class="input mono" type="text" placeholder="(blank = flat channel folder)" />
+                <span class="field-help">Use <code>/</code> for subfolders, e.g. <code>{topic}/{year}-{month}</code>.</span>
+              </label>
+
+              <label class="field">
+                <span class="field-label">Filename preset <code class="key-hint">TG_FILENAME_TEMPLATE</code></span>
+                <select id="cfg-filename-preset" class="input mono">
+                  <option value="standard">Standard — {index:010d} - {caption} (Default)</option>
+                  <option value="short_index">Short index — {index:03d}_{caption}</option>
+                  <option value="index_filename">Index + original — {index:03d}_{filename}</option>
+                  <option value="date_index">Date + index — {date}_{index:03d}_{caption}</option>
+                  <option value="date_filename">Date + original — {date}_{filename}</option>
+                  <option value="caption_only">Caption only — {caption}</option>
+                  <option value="filename_only">Original filename — {filename}</option>
+                  <option value="custom">Custom template…</option>
+                </select>
+                <span class="field-help">File extension (<code>.mp4</code>, <code>.pdf</code>) is added automatically.</span>
+              </label>
+
+              <label class="field">
+                <span class="field-label">Filename template pattern</span>
+                <input id="cfg-filename-template" class="input mono" type="text" placeholder="{index:010d} - {caption}" />
+                <span class="field-help">Duplicate names automatically get <code>_{msg_id}</code> appended.</span>
+              </label>
+
+              <label class="field toggle-field">
+                <span class="field-label">Forum Topic grouping <code class="key-hint">TG_GROUP_BY_TOPIC</code></span>
+                <label class="switch-row">
+                  <input id="cfg-group-by-topic" type="checkbox" />
+                  <span>Always group Telegram Forum channels into Topic subfolders</span>
+                </label>
+                <span class="field-help">Uses the forum topic name (falls back to <code>General</code>).</span>
+              </label>
+            </div>
+
+            <div class="token-row mt-12">
+              <span class="field-help" style="margin-right:4px;">Insert token:</span>
+              <button class="token-chip mono" data-insert-token="{index:03d}" type="button">{index:03d}</button>
+              <button class="token-chip mono" data-insert-token="{index:010d}" type="button">{index:010d}</button>
+              <button class="token-chip mono" data-insert-token="{msg_id}" type="button">{msg_id}</button>
+              <button class="token-chip mono" data-insert-token="{caption}" type="button">{caption}</button>
+              <button class="token-chip mono" data-insert-token="{filename}" type="button">{filename}</button>
+              <button class="token-chip mono" data-insert-token="{date}" type="button">{date}</button>
+              <button class="token-chip mono" data-insert-token="{year}-{month}" type="button">{year}-{month}</button>
+              <button class="token-chip mono" data-insert-token="{topic}" type="button">{topic}</button>
+            </div>
+
+            <div class="code-box stacked mt-12" id="naming-preview-box">
+              <span class="hint mono" style="font-size:10.5px;">LIVE PREVIEW</span>
+              <code class="mono" id="naming-preview-list">AI Engineering Course/0000000001 - Introduction to Neural Networks.mp4</code>
+            </div>
+            <p class="hint mono mt-8" id="naming-preview-error" style="color:var(--danger-ink);" hidden></p>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header compact">
+              <div>
+                <h3>System Tray &amp; Completion Alerts</h3>
+                <p class="hint">Keep long archives running smoothly in the background on Windows.</p>
+              </div>
+            </div>
+            <div class="form-grid">
+              <label class="field toggle-field">
+                <span class="field-label">Close behavior <code class="key-hint">SHELFLINE_MINIMIZE_TO_TRAY</code></span>
+                <label class="switch-row">
+                  <input id="cfg-minimize-tray" type="checkbox" />
+                  <span>Minimize to system tray when closing window</span>
+                </label>
+                <span class="field-help">Right-click the tray icon anytime to Pause/Resume or Quit.</span>
+              </label>
+
+              <label class="field toggle-field">
+                <span class="field-label">Windows notifications <code class="key-hint">SHELFLINE_NOTIFY_ON_COMPLETE</code></span>
+                <label class="switch-row">
+                  <input id="cfg-notify-complete" type="checkbox" />
+                  <span>Show notification when a download batch finishes</span>
+                </label>
+                <span class="field-help">Displays completed/skipped/error summary via Windows notifications.</span>
+              </label>
+            </div>
+          </div>
+
           <div class="two-col">
             <div class="guide-callout">
               <div class="guide-head">
@@ -803,6 +932,18 @@ TG_API_HASH=your_32_character_api_hash_here</code>
                 <input id="cfg-merge-buf" class="input mono" type="number" min="1" max="128" />
                 <span class="field-help">Buffer used when joining completed multipart segments.</span>
               </label>
+
+              <label class="field">
+                <span class="field-label">Speed limit (MB/s) <code class="key-hint">TG_MAX_SPEED_MBPS</code></span>
+                <div class="input-with-btn">
+                  <input id="cfg-speed-limit" class="input mono" type="number" min="0" max="500" step="0.5" placeholder="0 = unlimited" />
+                  <button class="btn btn-ghost sm-btn" data-set-speed="0" type="button">∞</button>
+                  <button class="btn btn-ghost sm-btn" data-set-speed="2" type="button">2</button>
+                  <button class="btn btn-ghost sm-btn" data-set-speed="5" type="button">5</button>
+                  <button class="btn btn-ghost sm-btn" data-set-speed="10" type="button">10</button>
+                </div>
+                <span class="field-help"><code>0</code> = unlimited. Applies live even mid-download so calls stay smooth.</span>
+              </label>
             </div>
           </div>
 
@@ -880,6 +1021,10 @@ TG_API_HASH=your_32_character_api_hash_here</code>
                 <h3>Shelfline for Windows</h3>
                 <p class="hint mono" id="about-runtime-meta">v0.5.0 · Python + Edge WebView2</p>
                 <p class="hint mono" id="update-status-text" aria-live="polite" style="margin-top:4px;"></p>
+                <label class="switch-row" style="margin-top:8px;font-size:12px;">
+                  <input id="cfg-check-updates-launch" type="checkbox" />
+                  <span>Check GitHub Releases silently on launch</span>
+                </label>
               </div>
             </div>
             <div class="action-buttons">
@@ -965,11 +1110,67 @@ TG_API_HASH=your_32_character_api_hash_here</code>
         </div>
         <button class="btn btn-ghost sm-btn" id="btn-close-manifest" type="button">Close</button>
       </div>
+      <div class="modal-toolbar">
+        <div class="action-buttons">
+          <button class="btn btn-ghost sm-btn" id="btn-manifest-verify" type="button">Verify Files on Disk</button>
+          <button class="btn btn-primary sm-btn" id="btn-manifest-retry" type="button">Retry Missing / Failed</button>
+          <button class="btn btn-ghost sm-btn" id="btn-manifest-open-index" type="button">Open Study Index</button>
+        </div>
+        <div class="filter-pills">
+          <button class="pill active" id="btn-manifest-filter-all" type="button">All</button>
+          <button class="pill" id="btn-manifest-filter-issues" type="button">Issues only</button>
+        </div>
+      </div>
+      <div class="auth-row" id="manifest-retry-channel-row" style="margin-bottom:10px;" hidden>
+        <input id="manifest-retry-channel-input" class="input mono" type="text" placeholder="@channel or link or -100... ID" style="max-width:none;flex:1;" />
+        <button class="btn btn-primary sm-btn" id="btn-manifest-retry-confirm" type="button">Start Retry</button>
+      </div>
       <div class="table-wrap modal-table-wrap">
         <table class="data-table compact-table">
-          <thead><tr><th>ID</th><th>Status</th><th>Filename</th><th>Size</th></tr></thead>
+          <thead><tr><th>ID</th><th>Manifest</th><th id="manifest-disk-col" hidden>Disk Check</th><th>Filename</th><th>Size</th></tr></thead>
           <tbody id="manifest-modal-body"></tbody>
         </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Joined Channels Browser Modal -->
+  <div class="modal-backdrop" id="joined-modal" hidden>
+    <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="joined-modal-title">
+      <div class="modal-header">
+        <div>
+          <h3 id="joined-modal-title">Joined Channels &amp; Groups</h3>
+          <p class="hint mono" id="joined-modal-meta">Pick public or private channels and groups from your account without copying links.</p>
+        </div>
+        <div class="action-buttons">
+          <button class="btn btn-ghost sm-btn" id="btn-joined-refresh" type="button">Refresh</button>
+          <button class="btn btn-ghost sm-btn" id="btn-close-joined" type="button">Close</button>
+        </div>
+      </div>
+      <div class="modal-toolbar">
+        <input id="joined-search-input" class="input search-input" type="search" placeholder="Search title, @username, or ID…" />
+        <div class="filter-pills" role="group" aria-label="Filter joined chats">
+          <button class="pill active" data-joined-filter="all" type="button">All</button>
+          <button class="pill" data-joined-filter="channel" type="button">Channels</button>
+          <button class="pill" data-joined-filter="group" type="button">Groups</button>
+          <button class="pill" data-joined-filter="public" type="button">Public</button>
+          <button class="pill" data-joined-filter="private" type="button">Private</button>
+          <button class="pill" data-joined-filter="forum" type="button">Forums</button>
+        </div>
+      </div>
+      <div class="joined-list" id="joined-list">
+        <div class="empty-cell">Click Refresh or wait while loading your joined channels…</div>
+      </div>
+      <div class="modal-footer">
+        <div class="action-buttons">
+          <button class="btn btn-ghost sm-btn" id="btn-joined-select-visible" type="button">Select visible</button>
+          <button class="btn btn-ghost sm-btn" id="btn-joined-clear" type="button">Clear</button>
+          <span class="hint mono" id="joined-selected-count">0 selected</span>
+        </div>
+        <div class="action-buttons">
+          <button class="btn btn-ghost" id="btn-joined-add-queue" type="button">Add to Queue</button>
+          <button class="btn btn-primary" id="btn-joined-archive-now" type="button">Archive Selected</button>
+        </div>
       </div>
     </div>
   </div>
