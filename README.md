@@ -103,7 +103,7 @@ Files are saved under `downloads/<Channel Name>/` alongside `manifest.json`.
 
 ## Security Model
 
-- **Zero servers, zero telemetry:** Credentials go strictly from your computer to Telegram's servers.
+- **No Shelfline servers; opt-in anonymous analytics only:** Credentials go strictly from your computer to Telegram's servers. Analytics is **off by default**; if you opt in in Settings, only anonymous usage events (app opened, download counts, version, OS) are sent to PostHog — never channel names, file names, phone numbers, or credentials.
 - **Per-user OS encryption:** The installed Windows app stores `TG_API_ID`, `TG_API_HASH`, and your Telethon `StringSession` inside **Windows Credential Manager (DPAPI)** — never in plaintext `.env` inside `Program Files`.
 - **One-click wipe:** Use **Settings → Account & API → Wipe secrets** to erase all saved credentials and sessions immediately.
 - **Safe defaults:** `.env`, `*.session`, `*.session-journal`, `downloads/`, and build outputs are git-ignored.
@@ -135,6 +135,10 @@ Shelfline is free and open source — no subscriptions or paywalls. If it helped
 - **Optional UPI tip (zero fee):** `6260620260@axl` (Divyansh Jaiswal)
 
 ---
+
+## License
+
+MIT — see [LICENSE](LICENSE). Contributions welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Responsible Use
 

@@ -444,6 +444,8 @@
     if (minTrayEl) minTrayEl.checked = cfg.SHELFLINE_MINIMIZE_TO_TRAY !== false;
     const notifyEl = $('#cfg-notify-complete');
     if (notifyEl) notifyEl.checked = cfg.SHELFLINE_NOTIFY_ON_COMPLETE !== false;
+    const analyticsEl = $('#cfg-analytics-opt-in');
+    if (analyticsEl) analyticsEl.checked = cfg.SHELFLINE_ANALYTICS_OPT_IN === true;
     const updToggleEl = $('#cfg-check-updates-launch');
     if (updToggleEl) updToggleEl.checked = cfg.SHELFLINE_CHECK_UPDATES_ON_LAUNCH !== false;
     const trayBtn = $('#btn-minimize-tray');
@@ -565,6 +567,7 @@
       TG_GROUP_BY_TOPIC: Boolean($('#cfg-group-by-topic')?.checked),
       SHELFLINE_MINIMIZE_TO_TRAY: Boolean($('#cfg-minimize-tray')?.checked),
       SHELFLINE_NOTIFY_ON_COMPLETE: Boolean($('#cfg-notify-complete')?.checked),
+      SHELFLINE_ANALYTICS_OPT_IN: Boolean($('#cfg-analytics-opt-in')?.checked),
       SHELFLINE_CHECK_UPDATES_ON_LAUNCH: Boolean($('#cfg-check-updates-launch')?.checked),
     };
   }

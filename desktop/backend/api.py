@@ -8,6 +8,7 @@ import webbrowser
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from backend import analytics as analytics_mod
 from backend import index_generator, naming, updater
 from backend.config_store import (
     APP_VERSION,
@@ -35,6 +36,9 @@ class ShelflineAPI:
         self.engine = DesktopEngine(self.store, on_batch_complete=self._handle_batch_complete)
         self._window: Any = None
         self._browse_lock = threading.Lock()
+        cfg=self.store.load()
+        self.analytics=analytics_mod.Analytics(enabled=bool(cfg.get('SHELFLINE_ANALYTICS_OPT_IN',False)),app_version=APP_VERSION)
+        self.analytics.capture('app_opened')
 
     def attach_window(self, window: Any) -> None:
         self._window = window
@@ -43,6 +47,8 @@ class ShelflineAPI:
         self._tray = tray
 
     def _handle_batch_complete(self, summary: Dict[str, Any]) -> None:
+        failed=int(summary.get('failed',0) or 0)
+        self.analytics.capture('download_failed' if summary.get('status')=='error' or failed else 'download_completed',{'file_count':int(summary.get('completed',summary.get('done',0)) or 0),'status':str(summary.get('status','done'))})
         cfg = self.store.load()
         if not cfg.get("SHELFLINE_NOTIFY_ON_COMPLETE", True):
             return
@@ -97,12 +103,14 @@ class ShelflineAPI:
             "SHELFLINE_CHECK_UPDATES_ON_LAUNCH",
             "SHELFLINE_MINIMIZE_TO_TRAY",
             "SHELFLINE_NOTIFY_ON_COMPLETE",
+            "SHELFLINE_ANALYTICS_OPT_IN",
             "TG_GROUP_BY_TOPIC",
         }
         if key not in allowed:
             return {"ok": False, "error": f"Unsupported preference key: {key}"}
         try:
             saved = self.store.save({key: value})
+            if key=='SHELFLINE_ANALYTICS_OPT_IN': self.analytics.enabled=bool(value)
             return {"ok": True, "key": key, "value": saved.get(key)}
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
