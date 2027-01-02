@@ -2,7 +2,7 @@
 
 Checks GitHub Releases for `codehashira23/tg-downloader-telethon`, compares
 semantic versions, downloads `Shelfline-Setup-x64.exe` into %TEMP%, verifies
-its SHA-256 digest against `SHA256SUMS.txt` when available, and starts the
+its SHA-256 digest against `SHA256SUMS.txt` (mandatory; refuses without it), and starts the
 installer with `/CLOSEAPPLICATIONS /RESTARTAPPLICATIONS`.
 """
 from __future__ import annotations
@@ -189,19 +189,14 @@ def download_and_launch_update(
         target.unlink(missing_ok=True)
         return {"ok": False, "error": f"Update download failed: {exc}"}
 
+    if not expected_sha256 or not re.fullmatch(r"[a-fA-F0-9]{64}", expected_sha256.strip()):
+        target.unlink(missing_ok=True)
+        return {"ok": False, "error": "SHA-256 checksum missing for this release. Refusing to launch unverified installer; please download manually from GitHub Releases."}
     actual_hash = _sha256_file(target)
-    verified = False
-    if expected_sha256:
-        if actual_hash != expected_sha256.strip().lower():
-            target.unlink(missing_ok=True)
-            return {
-                "ok": False,
-                "error": (
-                    "SHA-256 checksum mismatch! Download aborted for safety. "
-                    "Please check GitHub Releases manually."
-                ),
-            }
-        verified = True
+    if actual_hash != expected_sha256.strip().lower():
+        target.unlink(missing_ok=True)
+        return {"ok": False, "error": "SHA-256 checksum mismatch! Download aborted for safety. Please check GitHub Releases manually."}
+    verified = True
 
     if os.name == "nt":
         # Inno Setup switches: close running Shelfline cleanly, upgrade in place, relaunch!
@@ -223,7 +218,5 @@ def download_and_launch_update(
         "verified": verified,
         "message": (
             "Update verified (SHA-256 OK) and installer launched. Shelfline will close to finish updating."
-            if verified
-            else "Installer launched. Shelfline will close to finish updating."
         ),
     }
