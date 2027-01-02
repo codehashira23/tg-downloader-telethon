@@ -7,6 +7,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { PLATFORM_DOWNLOADS, type PlatformDownload } from '../data/shelfline';
+import { captureDownload } from '../lib/analytics';
 
 function PlatformIcon({ id, active }: { id: PlatformDownload['id']; active: boolean }) {
   const cls = `h-4 w-4 shrink-0 ${active ? 'text-[#2DD4BF]' : 'text-[#6B7280]'}`;
@@ -62,6 +63,7 @@ export function DownloadMenu({
   }, [open]);
 
   const handleChoose = (platform: PlatformDownload) => {
+    captureDownload(platform.id);
     if (!platform.available) return;
     setOpen(false);
     if (platform.url) {
